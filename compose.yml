@@ -1,0 +1,13 @@
+services:
+  devwatch:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      target: runtime
+    container_name: devwatch
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${DEVWATCH_BIND:-0.0.0.0}:8420:8000"
+    volumes:
+      - ./data:/data
