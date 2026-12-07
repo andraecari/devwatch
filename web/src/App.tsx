@@ -32,25 +32,25 @@ function Board({ state, connection, now }: { state: State; connection: Connectio
   const projects = useMemo(() => new Map(state.projects.map((p) => [p.id, p])), [state.projects]);
 
   return (
-    <div className="grid h-screen grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden">
-      <header className="flex items-baseline justify-between px-10 pt-6 pb-4">
-        <div className="flex items-baseline gap-8">
-          <h1 className="text-2xl font-bold">DevWatch</h1>
-          <p className="text-xl text-mute">{view.summary}</p>
+    <div className="flex min-h-screen flex-col lg:grid lg:h-screen lg:grid-rows-[auto_auto_minmax(0,1fr)] lg:overflow-hidden">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-6 px-5 pt-5 pb-3 lg:px-10 lg:pt-6 lg:pb-4">
+        <div className="flex items-baseline gap-4 lg:gap-8">
+          <h1 className="text-xl font-bold lg:text-2xl">DevWatch</h1>
+          <p className="text-base text-mute lg:text-xl">{view.summary}</p>
         </div>
         <div className="flex items-baseline gap-8">
-          {connection !== "live" && <p className="text-xl text-attn">Connection lost, reconnecting…</p>}
-          <p className="tabular text-3xl">{clockTime(new Date(now).toISOString())}</p>
+          {connection !== "live" && <p className="text-base text-attn lg:text-xl">Connection lost, reconnecting…</p>}
+          <p className="tabular text-xl lg:text-3xl">{clockTime(new Date(now).toISOString())}</p>
         </div>
       </header>
 
       <NeedsYou sessions={view.needsYou} projects={projects} machines={machines} now={now} />
 
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_30rem] max-lg:grid-cols-1">
-        <main className="min-h-0 overflow-hidden [mask-image:linear-gradient(to_bottom,black_88%,transparent)]">
+      <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_30rem]">
+        <main className="lg:min-h-0 lg:overflow-hidden lg:[mask-image:linear-gradient(to_bottom,black_88%,transparent)]">
           <Sessions groups={view.groups} quietProjects={view.quietProjects} machines={machines} now={now} />
         </main>
-        <aside className="flex min-h-0 flex-col border-l border-line bg-raised/50">
+        <aside className="flex flex-col border-t border-line bg-raised/50 lg:min-h-0 lg:border-t-0 lg:border-l">
           <Feed events={state.events} machines={machines} />
           <Machines machines={state.machines} sessions={state.sessions} now={now} />
         </aside>

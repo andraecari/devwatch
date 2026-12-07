@@ -4,16 +4,16 @@ import type { FeedEvent, Machine } from "../types";
 export function Feed({ events, machines }: { events: FeedEvent[]; machines: Map<string, Machine> }) {
   const severalMachines = machines.size > 1;
   return (
-    <section aria-label="Activity" className="flex min-h-0 flex-1 flex-col">
-      <h2 className="px-8 pt-7 text-lg text-mute">Activity</h2>
+    <section aria-label="Activity" className="flex min-h-0 flex-col lg:flex-1">
+      <h2 className="px-5 pt-6 text-base text-mute lg:px-8 lg:pt-7 lg:text-lg">Activity</h2>
       {events.length === 0 ? (
-        <p className="px-8 pt-3 text-lg text-faint">Nothing yet.</p>
+        <p className="px-5 pt-3 text-base text-faint lg:px-8 lg:text-lg">Nothing yet.</p>
       ) : (
-        <ol className="mt-3 flex min-h-0 flex-col gap-3 overflow-hidden px-8 [mask-image:linear-gradient(to_bottom,black_80%,transparent)]">
+        <ol className="mt-3 flex min-h-0 flex-col gap-3 px-5 pb-6 max-lg:[&>li:nth-child(n+16)]:hidden lg:overflow-hidden lg:px-8 lg:pb-0 lg:[mask-image:linear-gradient(to_bottom,black_80%,transparent)]">
           {events.map((e) => {
             const { text, code, tone } = describe(e);
             return (
-              <li key={e.event_id} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 text-lg leading-snug">
+              <li key={e.event_id} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 text-base leading-snug lg:grid-cols-[6.5rem_minmax(0,1fr)] lg:gap-x-4 lg:text-lg">
                 <time className="tabular text-faint" dateTime={e.occurred_at}>
                   {clockTime(e.occurred_at, true)}
                 </time>
@@ -25,7 +25,7 @@ export function Feed({ events, machines }: { events: FeedEvent[]; machines: Map<
                     )}
                   </p>
                   <p className={`line-clamp-2 break-words ${tone ?? "text-mute"}`}>{text}</p>
-                  {code && <p className="truncate font-mono text-base text-faint">{code}</p>}
+                  {code && <p className="truncate font-mono text-sm text-faint lg:text-base">{code}</p>}
                 </div>
               </li>
             );
