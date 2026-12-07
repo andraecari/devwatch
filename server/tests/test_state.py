@@ -20,7 +20,7 @@ def test_normal_turn(api):
 
     api.send(ev("tool.finished", 3, tool="Bash"), ev("turn.completed", 4))
     s = api.session()
-    assert s["status"] == "idle"
+    assert s["status"] == "active"  # just finished, your turn
     assert s["activity"]["summary"] == "npm test"  # most recent activity is kept
 
 
@@ -37,7 +37,7 @@ def test_approval_then_continue(api):
 
 def test_idle_prompt_does_not_need_attention(api):
     api.send(ev("turn.completed", 1), ev("attention.input_needed", 61, kind="idle_prompt"))
-    assert api.session()["status"] == "idle"
+    assert api.session()["status"] == "active"
 
 
 def test_elicitation_needs_input(api):
@@ -50,7 +50,7 @@ def test_out_of_order_does_not_regress(api):
     api.send(ev("turn.completed", 10))
     api.send(ev("tool.finished", 9, tool="Bash"))
     s = api.session()
-    assert s["status"] == "idle"
+    assert s["status"] == "active"
     assert s["last_event_at"] == at(10).replace("+00:00", "")[:19] + ".000Z"
 
 
@@ -76,6 +76,18 @@ def test_end_and_resume(api):
     api.send(ev("session.started", 100, source="resume"))
     s = api.session()
     assert (s["status"], s["ended_at"], s["end_reason"]) == ("idle", None, None)
+
+
+def test_active_turns_idle_after_a_while(api):
+    api.send(ev("turn.completed", -6 * 60, sid="earlier"), ev("turn.completed", 1, sid="just-now"))
+    assert api.session("just-now")["status"] == "active"
+    s = api.session("earlier")
+    assert (s["status"], s["status_source"]) == ("idle", "confirmed")
+
+
+def test_new_session_is_idle_not_active(api):
+    api.send(ev("session.started", 1, source="startup"))
+    assert api.session()["status"] == "idle"
 
 
 def test_turn_failed(api):
@@ -135,7 +147,7 @@ def test_feed_newest_first_without_noise(api):
 
 def test_sessions_on_offline_machine_are_guesses(api, tmp_path):
     api.send(ev("turn.completed", 1))
-    assert api.session()["status"] == "idle"
+    assert api.session()["status"] == "active"
     db = sqlite3.connect(tmp_path / "test.db")
     db.execute("UPDATE machines SET last_seen_at = '2020-01-01T00:00:00.000Z'")
     db.commit()

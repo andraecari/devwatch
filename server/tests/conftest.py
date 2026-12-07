@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 ENROLL = "test-enroll-token"
-T0 = (datetime.now(timezone.utc) - timedelta(minutes=5)).replace(microsecond=0)
+T0 = (datetime.now(timezone.utc) - timedelta(minutes=2)).replace(microsecond=0)
 
 
 def at(seconds: float) -> str:

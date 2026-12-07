@@ -14,9 +14,11 @@ FEED_SIZE = 100
 KEEP_FOR = timedelta(days=30)
 
 
-def read_state(conn: sqlite3.Connection, now: datetime, stale_after: timedelta) -> dict:
+def read_state(conn: sqlite3.Connection, now: datetime, stale_after: timedelta,
+               active_for: timedelta = timedelta(minutes=5)) -> dict:
     online_since = iso(now - ONLINE_WITHIN)
     stale_before = iso(now - stale_after)
+    active_since = iso(now - active_for)
 
     machines = [
         dict(r, online=bool(r["last_seen_at"] and r["last_seen_at"] >= online_since))
@@ -56,6 +58,8 @@ def read_state(conn: sqlite3.Connection, now: datetime, stale_after: timedelta) 
                 s["stale_reason"] = "silent"
             if s["stale_reason"]:
                 s["status"], s["status_source"] = "stale", "inferred"
+            elif s["status"] == "active" and s["status_at"] < active_since:
+                s["status"] = "idle"  # finished a while ago and no new prompt
         sessions.append(s)
 
     feed = [

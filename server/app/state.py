@@ -36,7 +36,8 @@ def transition(event: Event) -> dict | None:
             return None
         return {"status": "awaiting_input", "attention": _json(_pick(d, "kind"))}
     if t == "turn.completed":
-        return {"status": "idle", "attention": None}
+        # "Active": Claude just finished and it's your turn. read.py turns it into idle after a few minutes.
+        return {"status": "active", "attention": None}
     if t == "turn.failed":
         return {"status": "error", "attention": _json(_pick(d, "error"))}
     if t == "session.ended":

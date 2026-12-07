@@ -52,6 +52,7 @@ def create_app(db_path: str | None = None, enroll_token: str | None = None,
     session_value = hmac.new(password.encode(), b"devwatch-dashboard-v1", hashlib.sha256).hexdigest()
     static = Path(static_dir or os.environ.get("DEVWATCH_STATIC", "static"))
     stale_after = timedelta(minutes=stale_after_minutes or int(os.environ.get("DEVWATCH_STALE_MINUTES", "15")))
+    active_for = timedelta(minutes=float(os.environ.get("DEVWATCH_ACTIVE_MINUTES", "5")))
 
     conn = db.connect(db_path)
     db.migrate(conn)
@@ -170,7 +171,7 @@ def create_app(db_path: str | None = None, enroll_token: str | None = None,
 
     def snapshot() -> dict:
         with lock:
-            return read_state(conn, datetime.now(timezone.utc), stale_after)
+            return read_state(conn, datetime.now(timezone.utc), stale_after, active_for)
 
     @app.get("/api/v1/state")
     def current_state(request: Request):
