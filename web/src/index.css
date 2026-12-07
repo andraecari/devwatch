@@ -1,0 +1,45 @@
+@import "@fontsource/atkinson-hyperlegible-next/400.css";
+@import "@fontsource/atkinson-hyperlegible-next/700.css";
+@import "@fontsource/atkinson-hyperlegible-mono/400.css";
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #151a21;
+  --color-raised: #1b212a;
+  --color-line: #29313c;
+  --color-ink: #e4e7eb;
+  --color-mute: #8c95a1;
+  --color-faint: #5d6673;
+  --color-work: #6cb4ee;
+  --color-attn: #f2b43d;
+  --color-err: #ee6a5f;
+  --color-idle: #6e7783;
+  --color-ok: #6cc59a;
+
+  --font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+
+  --animate-breathe: breathe 2.4s ease-in-out infinite;
+  @keyframes breathe {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+}
+
+/* Everything is sized in rem, and rem follows the screen width, so the
+   board reads the same on a 1080p or 4K workbench monitor. */
+html {
+  font-size: clamp(14px, 0.62vw + 6px, 34px);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
