@@ -21,6 +21,12 @@ export function Feed({ events, machines }: { events: FeedEvent[]; machines: Map<
                 <div className="min-w-0">
                   <p className="truncate">
                     <span className="font-bold">{e.project_name ?? "?"}</span>
+                    {e.agent_id && !e.type.startsWith("subagent.") && (
+                      <>
+                        {" "}
+                        <Badge tone="work" title={e.agent_label ?? undefined}>↳ {e.agent_type ?? "subagent"}</Badge>
+                      </>
+                    )}
                     {severalMachines && (
                       <>
                         {" "}

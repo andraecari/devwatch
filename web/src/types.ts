@@ -84,7 +84,7 @@ export interface Session {
   ended_at: string | null;
   end_reason: string | null;
   last_event_at: string;
-  subagents?: Subagent[];
+  subagents: Subagent[];
 }
 
 export interface FeedEvent {
@@ -94,6 +94,10 @@ export interface FeedEvent {
   occurred_at: string;
   data: Record<string, unknown>;
   project_name: string | null;
+  /** Set when a subagent did this, with its type and job if known. */
+  agent_id: string | null;
+  agent_type: string | null;
+  agent_label: string | null;
 }
 
 export interface State {

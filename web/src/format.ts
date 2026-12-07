@@ -94,6 +94,10 @@ export function describe(e: FeedEvent): { badge: string; tone: BadgeTone; text?:
       return { badge: "Done", tone: "active", text: "Finished responding" };
     case "turn.failed":
       return { badge: "Error", tone: "err", text: String(d.error ?? "unknown") };
+    case "subagent.started":
+      return { badge: "Subagent", tone: "work", text: e.agent_label ?? `${d.agent_type ?? "subagent"} started` };
+    case "subagent.finished":
+      return { badge: "Subagent", tone: "idle", text: `Finished: ${e.agent_label ?? d.agent_type ?? "subagent"}` };
     default:
       return { badge: e.type, tone: "neutral" };
   }

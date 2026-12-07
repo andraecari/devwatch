@@ -8,7 +8,6 @@ import { Sessions } from "./components/Sessions";
 import { Tiles } from "./components/Tiles";
 import { bySessionPriority, clockTime, needsYou } from "./format";
 import { type Connection, useLiveState, useNow } from "./live";
-import { withMockSubagents } from "./mockSubagents";
 import type { Project, Session, State } from "./types";
 
 const QUIET_PROJECTS = 8;
@@ -26,7 +25,7 @@ export default function App() {
       </main>
     );
   }
-  return <Board state={withMockSubagents(state)} connection={connection} now={now} />;
+  return <Board state={state} connection={connection} now={now} />;
 }
 
 type Layout = "tiles" | "list";

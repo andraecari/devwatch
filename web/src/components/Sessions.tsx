@@ -180,6 +180,13 @@ function SessionRow({ session: s, machine, now }: { session: Session; machine?: 
         ) : (
           <p className="text-faint">No tool activity yet</p>
         )}
+        {s.subagents.some((a) => a.status === "running") && (
+          <p className="mt-1 text-lg">
+            <Badge tone="work">
+              {s.subagents.filter((a) => a.status === "running").length} subagents running
+            </Badge>
+          </p>
+        )}
       </div>
       <p className={`order-5 truncate text-base lg:text-2xl ${WIDE}`}>
         <Badge tone={machine?.online === false ? "idle" : "neutral"}>{machine?.name ?? s.machine_id}</Badge>
