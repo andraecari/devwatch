@@ -21,7 +21,7 @@ SOURCE = Path(__file__).resolve().parent  # the devwatch_collector package being
 MARKER = "devwatch.py"  # how we recognize our own hook entries
 ASYNC_EVENTS = [
     "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
-    "PermissionRequest", "Notification", "Stop", "StopFailure",
+    "PermissionRequest", "Notification", "Stop", "StopFailure", "SubagentStart", "SubagentStop",
 ]
 SYNC_EVENTS = ["SessionEnd"]  # a background process might be killed as Claude Code exits
 LAUNCHD_LABEL = "com.devwatch.collector"

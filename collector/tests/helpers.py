@@ -74,5 +74,5 @@ def check_schema(test: unittest.TestCase, event: dict) -> None:
             test.assertEqual(set(event[section]) - allowed, set(), section + " has unknown keys")
             for key in props[section]["required"]:
                 test.assertTrue(event[section].get(key), section + "." + key)
-    if event["type"].split(".")[0] in ("session", "prompt", "tool", "attention", "turn"):
+    if event["type"].split(".")[0] in ("session", "prompt", "tool", "attention", "turn", "subagent"):
         test.assertIn("session", event)

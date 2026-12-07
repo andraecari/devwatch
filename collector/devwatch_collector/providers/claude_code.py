@@ -6,33 +6,47 @@ tool_response, last_assistant_message, transcript paths) is ignored.
 
 from __future__ import annotations
 
+import re
+
 from ..redact import short_text, tool_summary
 
 NAME = "claude_code"
 
+AGENT_TOOLS = {"Agent", "Task"}
+_AGENT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_ID = re.compile(r"[A-Za-z0-9_.:\-]{1,128}")          # session ids, tool_use ids, tool names
+_WORD = re.compile(r"[A-Za-z0-9_.\-]{1,40}")           # enum-like values: source, reason, error
+_MODEL = re.compile(r"[A-Za-z0-9_.:\[\]\-]{1,64}")
 APPROVAL_NOTIFICATIONS = {"permission_prompt"}
 INPUT_NOTIFICATIONS = {"idle_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"}
 
 
 def session_of(payload: dict) -> dict | None:
-    sid = payload.get("session_id")
-    if not isinstance(sid, str) or not sid:
+    sid = _match(_ID, payload.get("session_id"))
+    if sid is None:
         return None
-    agent_id = payload.get("agent_id")
-    return {"provider_session_id": sid, "agent_id": agent_id if isinstance(agent_id, str) else None}
+    return {"provider_session_id": sid, "agent_id": _agent_id(payload.get("agent_id"))}
 
 
 def cwd_of(payload: dict) -> str | None:
     cwd = payload.get("cwd")
-    return cwd if isinstance(cwd, str) and cwd else None
+    if not isinstance(cwd, str) or not cwd or len(cwd) > 1024:
+        return None
+    return "".join(ch for ch in cwd if ch.isprintable())
 
 
 def _model(value) -> str | None:
-    if isinstance(value, str):
-        return value
     if isinstance(value, dict):
-        return value.get("id") or value.get("display_name")
-    return None
+        value = value.get("id") or value.get("display_name")
+    return _match(_MODEL, value)
+
+
+def _match(pattern: re.Pattern, value) -> str | None:
+    return value if isinstance(value, str) and pattern.fullmatch(value) else None
+
+
+def _agent_id(value) -> str | None:
+    return _match(_AGENT_ID, value)
 
 
 def _int(value) -> int | None:
@@ -47,17 +61,18 @@ def convert(payload: dict, repo_root: str | None = None) -> list[dict]:
     def item(type_: str, **data) -> list[dict]:
         return [{"type": type_, "data": data}]
 
-    tool = payload.get("tool_name") if isinstance(payload.get("tool_name"), str) else None
+    tool = _match(_ID, payload.get("tool_name"))
+    tool_use_id = _match(_ID, payload.get("tool_use_id"))
 
     if event == "SessionStart":
         return item(
             "session.started",
-            source=payload.get("source"),
+            source=_match(_WORD, payload.get("source")),
             model=_model(payload.get("model")),
             title=short_text(payload.get("session_title")),
         )
     if event == "SessionEnd":
-        return item("session.ended", reason=payload.get("reason"))
+        return item("session.ended", reason=_match(_WORD, payload.get("reason")))
     if event == "UserPromptSubmit":
         prompt = payload.get("prompt")
         return item(
@@ -69,21 +84,30 @@ def convert(payload: dict, repo_root: str | None = None) -> list[dict]:
         return item(
             "tool.started",
             tool=tool,
-            tool_use_id=payload.get("tool_use_id"),
+            tool_use_id=tool_use_id,
             **tool_summary(tool, payload.get("tool_input"), repo_root),
         )
     if event == "PostToolUse" and tool:
+        extra = {}
+        if tool in AGENT_TOOLS:
+            # Links the Agent call (and its description) to the subagent it started.
+            response = payload.get("tool_response") if isinstance(payload.get("tool_response"), dict) else {}
+            extra = {
+                "agent_id": _agent_id(response.get("agentId")),
+                "background": response.get("status") == "async_launched" or None,
+            }
         return item(
             "tool.finished",
             tool=tool,
-            tool_use_id=payload.get("tool_use_id"),
+            tool_use_id=tool_use_id,
             duration_ms=_int(payload.get("duration_ms")),
+            **extra,
         )
     if event == "PostToolUseFailure" and tool:
         return item(
             "tool.failed",
             tool=tool,
-            tool_use_id=payload.get("tool_use_id"),
+            tool_use_id=tool_use_id,
             interrupted=payload.get("is_interrupt") is True or None,
             duration_ms=_int(payload.get("duration_ms")),
         )
@@ -101,8 +125,14 @@ def convert(payload: dict, repo_root: str | None = None) -> list[dict]:
         if kind in INPUT_NOTIFICATIONS:
             return item("attention.input_needed", kind=kind)
         return []
+    if event == "SubagentStart":
+        return item("subagent.started", agent_id=_agent_id(payload.get("agent_id")),
+                    agent_type=short_text(payload.get("agent_type"), 40))
+    if event == "SubagentStop":
+        return item("subagent.finished", agent_id=_agent_id(payload.get("agent_id")),
+                    agent_type=short_text(payload.get("agent_type"), 40))
     if event == "Stop":
         return item("turn.completed")
     if event == "StopFailure":
-        return item("turn.failed", error=payload.get("error"))
+        return item("turn.failed", error=_match(_WORD, payload.get("error")))
     return []

@@ -21,6 +21,8 @@
         "attention.input_needed",
         "turn.completed",
         "turn.failed",
+        "subagent.started",
+        "subagent.finished",
         "git.snapshot",
         "machine.heartbeat"
       ]
@@ -51,7 +53,7 @@
   },
   "allOf": [
     {
-      "if": { "properties": { "type": { "pattern": "^(session|prompt|tool|attention|turn)\\." } } },
+      "if": { "properties": { "type": { "pattern": "^(session|prompt|tool|attention|turn|subagent)\\." } } },
       "then": { "required": ["session"] }
     }
   ]
