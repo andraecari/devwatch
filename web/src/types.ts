@@ -51,6 +51,16 @@ export interface Activity {
   description?: string;
 }
 
+export interface Subagent {
+  agent_id: string;
+  agent_type: string;
+  /** What the main session asked it to do (the Agent tool's description). */
+  label: string;
+  status: "running" | "done";
+  activity: Activity | null;
+  status_at: string;
+}
+
 export interface Session {
   id: number;
   provider: string;
@@ -73,6 +83,7 @@ export interface Session {
   ended_at: string | null;
   end_reason: string | null;
   last_event_at: string;
+  subagents?: Subagent[];
 }
 
 export interface FeedEvent {

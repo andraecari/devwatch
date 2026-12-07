@@ -1,5 +1,6 @@
-import { aheadBehind, basename, changes, since } from "../format";
+import { basename, since } from "../format";
 import type { Machine, Project, Repo, Session } from "../types";
+import { Badge } from "./Badge";
 import { StatusLabel } from "./StatusDot";
 
 interface Props {
@@ -16,6 +17,48 @@ const ROW =
   "lg:grid-cols-[14.5rem_minmax(0,1fr)_minmax(0,1.5fr)_9rem_4.5rem] lg:gap-x-6 lg:gap-y-0";
 const WIDE = "col-span-2 lg:col-span-1 lg:order-none";
 
+/** Rail color for a project: its most urgent session (sessions arrive sorted by urgency). */
+export function railColor(sessions: Session[]): string {
+  switch (sessions[0]?.status) {
+    case "awaiting_approval":
+    case "awaiting_input":
+      return "bg-attn";
+    case "error":
+      return "bg-err";
+    case "working":
+      return "bg-work";
+    case "idle":
+      return "bg-idle/60";
+    default:
+      return "bg-line";
+  }
+}
+
+/** Projects with no open sessions, as a row of compact chips. */
+export function QuietProjects({ projects, now }: { projects: Project[]; now: number }) {
+  if (projects.length === 0) return null;
+  return (
+    <section aria-label="Recent projects" className="flex flex-wrap items-center gap-2.5 text-base lg:text-lg">
+      <h2 className="mr-1 text-mute">Recent</h2>
+      {projects.map((p) => {
+        const repo = p.repos[0];
+        return (
+          <span key={p.id} className="flex items-center gap-2 rounded-md bg-raised py-1 pr-3 pl-3">
+            <span className="font-bold text-ink/90">{p.name}</span>
+            {repo && (
+              <>
+                <Badge mono>{repo.detached ? "detached" : repo.branch}</Badge>
+                {repo.changed_files ? <Badge tone="attn">{repo.changed_files} changed</Badge> : null}
+              </>
+            )}
+            <span className="tabular text-faint">{since(p.last_activity_at, now)}</span>
+          </span>
+        );
+      })}
+    </section>
+  );
+}
+
 export function Sessions({ groups, quietProjects, machines, now }: Props) {
   if (groups.length === 0 && quietProjects.length === 0) {
     return (
@@ -29,9 +72,10 @@ export function Sessions({ groups, quietProjects, machines, now }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-7 px-5 py-6 lg:px-10">
+    <div className="flex flex-col gap-9 px-5 py-6 lg:gap-12 lg:px-10 lg:py-8">
       {groups.map(({ project, sessions }) => (
-        <section key={project?.id ?? `none-${sessions[0].id}`}>
+        <section key={project?.id ?? `none-${sessions[0].id}`} className="relative pl-5 lg:pl-7">
+          <span aria-hidden className={`absolute inset-y-0 left-0 w-1 rounded-full lg:w-1.5 ${railColor(sessions)}`} />
           <ProjectHeading project={project} sessions={sessions} machines={machines} now={now} />
           <ul className="mt-3 flex flex-col gap-5 lg:gap-4">
             {sessions.map((s) => (
@@ -41,25 +85,18 @@ export function Sessions({ groups, quietProjects, machines, now }: Props) {
         </section>
       ))}
 
-      {quietProjects.length > 0 && (
-        <section>
-          <h2 className="text-base text-mute lg:text-lg">Other projects</h2>
-          <ul className="mt-3 flex flex-col gap-2 text-base lg:text-lg">
-            {quietProjects.map((p) => {
-              const repo = p.repos[0];
-              return (
-                <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_3.5rem] gap-x-4 text-mute lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_6rem] lg:gap-x-6">
-                  <span className="truncate text-ink">{p.name}</span>
-                  <span className="truncate">{repo ? <RepoLine repo={repo} /> : null}</span>
-                  <span className="tabular text-right">{since(p.last_activity_at, now)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      <QuietProjects projects={quietProjects} now={now} />
     </div>
   );
+}
+
+/** The repo states to show for a project: the ones on the machines/worktrees its sessions use. */
+export function reposFor(project: Project | undefined, sessions: Session[]): Repo[] {
+  const repos = project?.repos ?? [];
+  const relevant = repos.filter((r) =>
+    sessions.some((s) => s.machine_id === r.machine_id && (s.worktree_path ?? null) === (r.worktree_path ?? null)),
+  );
+  return relevant.length ? relevant : repos.slice(0, 1);
 }
 
 function ProjectHeading({ project, sessions, machines, now }: {
@@ -68,12 +105,7 @@ function ProjectHeading({ project, sessions, machines, now }: {
   machines: Map<string, Machine>;
   now: number;
 }) {
-  const repos = project?.repos ?? [];
-  // Show git state for the machines/worktrees these sessions are on, falling back to any.
-  const relevant = repos.filter((r) =>
-    sessions.some((s) => s.machine_id === r.machine_id && (s.worktree_path ?? null) === (r.worktree_path ?? null)),
-  );
-  const shown = relevant.length ? relevant : repos.slice(0, 1);
+  const shown = reposFor(project, sessions);
   const severalMachines = new Set(shown.map((r) => r.machine_id)).size > 1;
   const commit = shown[0]?.last_commit;
 
@@ -81,15 +113,10 @@ function ProjectHeading({ project, sessions, machines, now }: {
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line pb-2 lg:flex-nowrap lg:gap-x-8">
       <h2 className="shrink-0 text-2xl font-bold tracking-tight lg:text-[2.1rem]">{project?.name ?? "No project"}</h2>
       {shown.map((r) => (
-        <span key={`${r.machine_id}${r.worktree_path}`} className="min-w-0 break-words text-base text-mute lg:shrink-0 lg:text-xl">
+        <span key={`${r.machine_id}${r.worktree_path}`} className="flex min-w-0 flex-wrap items-center gap-2 text-base lg:shrink-0 lg:text-xl">
           <RepoLine repo={r} />
-          {(severalMachines || r.is_worktree) && (
-            <span className="text-faint">
-              {" "}
-              {r.is_worktree ? `worktree ${basename(r.worktree_path)}` : ""}
-              {severalMachines ? ` on ${machines.get(r.machine_id)?.name ?? r.machine_id}` : ""}
-            </span>
-          )}
+          {r.is_worktree && <Badge tone="work">worktree {basename(r.worktree_path)}</Badge>}
+          {severalMachines && <Badge>{machines.get(r.machine_id)?.name ?? r.machine_id}</Badge>}
         </span>
       ))}
       {commit && (
@@ -101,23 +128,35 @@ function ProjectHeading({ project, sessions, machines, now }: {
   );
 }
 
-function RepoLine({ repo }: { repo: Repo }) {
-  const ab = aheadBehind(repo);
+export function RepoLine({ repo }: { repo: Repo }) {
   return (
     <>
-      <span className="font-mono text-ink/90">{repo.detached ? "detached" : repo.branch}</span>
-      <span className={repo.changed_files ? "text-attn/90" : ""}> {changes(repo)}</span>
-      {ab && <span> {ab}</span>}
+      <Badge mono title="Branch">{repo.detached ? "detached" : repo.branch}</Badge>
+      {repo.changed_files ? (
+        <Badge tone="attn" title={`${repo.staged} staged, ${repo.unstaged} unstaged, ${repo.untracked} untracked`}>
+          {repo.changed_files} changed
+        </Badge>
+      ) : (
+        <Badge tone="ok">clean</Badge>
+      )}
+      {repo.ahead ? <Badge tone="work" title="Commits not pushed">↑{repo.ahead}</Badge> : null}
+      {repo.behind ? <Badge tone="idle" title="Commits to pull">↓{repo.behind}</Badge> : null}
     </>
   );
+}
+
+/** "mcp__github__create_issue" -> "github" */
+export function toolLabel(tool: string): string {
+  return tool.startsWith("mcp__") ? tool.split("__")[1] ?? tool : tool;
 }
 
 function SessionRow({ session: s, machine, now }: { session: Session; machine?: Machine; now: number }) {
   const a = s.activity;
   const ended = s.status === "ended";
-  const headline = a?.description ?? (a?.summary && a.tool !== "Bash" ? a.summary : a?.tool);
-  const code = a?.description ? a.summary : a?.tool === "Bash" ? a.summary : undefined;
-  const pathLike = !a?.description && a?.summary && a.tool !== "Bash";
+  // Tool goes in a label; then Claude's description, or the path/command if there isn't one.
+  const headline = a?.description ?? a?.summary;
+  const code = a?.description ? a.summary : undefined;
+  const pathLike = !a?.description && !!a?.summary;
 
   return (
     <li className={`${ROW} text-lg lg:text-2xl ${ended ? "opacity-50" : ""}`}>
@@ -130,9 +169,9 @@ function SessionRow({ session: s, machine, now }: { session: Session; machine?: 
       <div className={`order-4 min-w-0 ${WIDE}`}>
         {a ? (
           <>
-            <p className={`line-clamp-2 break-words ${s.status === "working" ? "" : "text-mute"} ${pathLike ? "font-mono" : ""}`}
-               title={headline}>
-              {headline}
+            <p className={`line-clamp-2 break-words ${s.status === "working" ? "" : "text-mute"}`} title={headline}>
+              {a.tool && <Badge>{toolLabel(a.tool)}</Badge>}{" "}
+              <span className={pathLike ? "font-mono text-[0.9em]" : ""}>{headline}</span>
             </p>
             {code && <p className="mt-1 line-clamp-2 break-words font-mono text-sm text-mute lg:text-lg" title={code}>{code}</p>}
           </>
@@ -140,7 +179,9 @@ function SessionRow({ session: s, machine, now }: { session: Session; machine?: 
           <p className="text-faint">No tool activity yet</p>
         )}
       </div>
-      <p className={`order-5 truncate text-base text-faint lg:text-2xl lg:text-mute ${WIDE}`}>{machine?.name ?? s.machine_id}</p>
+      <p className={`order-5 truncate text-base lg:text-2xl ${WIDE}`}>
+        <Badge tone={machine?.online === false ? "idle" : "neutral"}>{machine?.name ?? s.machine_id}</Badge>
+      </p>
       <p className="order-2 tabular text-right text-mute lg:order-none" title={`Since ${new Date(s.status_at).toLocaleString()}`}>
         {since(s.status_at, now)}
       </p>

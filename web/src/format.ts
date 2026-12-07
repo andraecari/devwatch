@@ -1,4 +1,4 @@
-import type { FeedEvent, Repo, Session, Status } from "./types";
+import type { FeedEvent, Session, Status } from "./types";
 
 export function since(iso: string | null | undefined, now: number): string {
   if (!iso) return "";
@@ -19,14 +19,14 @@ export function clockTime(iso: string, seconds = false): string {
   });
 }
 
-export const STATUS: Record<Status, { label: string; text: string; dot: string }> = {
-  awaiting_approval: { label: "Needs approval", text: "text-attn", dot: "bg-attn border-attn" },
-  awaiting_input: { label: "Needs input", text: "text-attn", dot: "bg-attn border-attn" },
-  error: { label: "Error", text: "text-err", dot: "bg-err border-err" },
-  working: { label: "Working", text: "text-work", dot: "bg-work border-work" },
-  stale: { label: "No updates", text: "text-mute", dot: "border-mute" },
-  idle: { label: "Idle", text: "text-mute", dot: "bg-idle border-idle" },
-  ended: { label: "Ended", text: "text-faint", dot: "border-faint" },
+export const STATUS: Record<Status, { label: string; text: string; dot: string; pill: string }> = {
+  awaiting_approval: { label: "Needs approval", text: "text-attn", dot: "bg-attn border-attn", pill: "bg-attn/15" },
+  awaiting_input: { label: "Needs input", text: "text-attn", dot: "bg-attn border-attn", pill: "bg-attn/15" },
+  error: { label: "Error", text: "text-err", dot: "bg-err border-err", pill: "bg-err/15" },
+  working: { label: "Working", text: "text-work", dot: "bg-work border-work", pill: "bg-work/15" },
+  stale: { label: "No updates", text: "text-mute", dot: "border-mute", pill: "" },
+  idle: { label: "Idle", text: "text-mute", dot: "bg-idle border-idle", pill: "bg-idle/20" },
+  ended: { label: "Ended", text: "text-faint", dot: "border-faint", pill: "" },
 };
 
 const PRIORITY: Record<Status, number> = {
@@ -53,18 +53,6 @@ export function basename(path: string | null | undefined): string {
   return parts[parts.length - 1] ?? path;
 }
 
-export function changes(repo: Repo): string {
-  if (repo.changed_files === 0) return "clean";
-  return `${repo.changed_files} changed`;
-}
-
-export function aheadBehind(repo: Repo): string {
-  const parts = [];
-  if (repo.ahead) parts.push(`↑${repo.ahead}`);
-  if (repo.behind) parts.push(`↓${repo.behind}`);
-  return parts.join(" ");
-}
-
 const NOTIFICATION_TEXT: Record<string, string> = {
   idle_prompt: "Waiting for your input",
   elicitation_dialog: "Asking you a question",
@@ -73,31 +61,38 @@ const NOTIFICATION_TEXT: Record<string, string> = {
   permission_prompt: "Waiting for approval",
 };
 
-/** One line describing a feed event, in plain words. */
-export function describe(e: FeedEvent): { text: string; code?: string; tone?: string } {
+type BadgeTone = "neutral" | "work" | "attn" | "err" | "ok" | "idle";
+
+/** A feed event as a type label plus a short line. */
+export function describe(e: FeedEvent): { badge: string; tone: BadgeTone; text?: string; code?: string } {
   const d = e.data as Record<string, string | number | boolean | undefined>;
   const tool = d.tool as string | undefined;
+  const summary = d.summary as string | undefined;
+  const short = (t?: string) => (t?.startsWith("mcp__") ? t.split("__")[1] : t);
   switch (e.type) {
     case "session.started":
-      return { text: d.source === "resume" ? "Resumed session" : "Started session" };
+      return { badge: "Session", tone: "idle", text: d.source === "resume" ? "Resumed" : "Started" };
     case "session.ended":
-      return { text: "Ended session" };
+      return { badge: "Session", tone: "idle", text: "Ended" };
     case "prompt.submitted":
-      return { text: d.title ? `Prompt sent: ${d.title}` : "Prompt sent" };
+      return { badge: "Prompt", tone: "work", text: d.title ? String(d.title) : undefined };
     case "tool.started":
-      if (d.description) return { text: String(d.description), code: d.summary as string | undefined };
-      return { text: tool ?? "Tool", code: d.summary as string | undefined };
+      return d.description
+        ? { badge: short(tool) ?? "Tool", tone: "neutral", text: String(d.description), code: summary }
+        : { badge: short(tool) ?? "Tool", tone: "neutral", code: summary };
     case "tool.failed":
-      return { text: d.interrupted ? `${tool} interrupted` : `${tool} failed`, tone: "text-err" };
+      return { badge: short(tool) ?? "Tool", tone: "err", text: d.interrupted ? "Interrupted" : "Failed" };
     case "attention.approval_needed":
-      return { text: `Wants approval for ${tool ?? "a tool"}`, code: d.summary as string | undefined, tone: "text-attn" };
+      return { badge: "Approval", tone: "attn", text: tool ? `Wants to run ${short(tool)}` : undefined, code: summary };
     case "attention.input_needed":
-      return { text: NOTIFICATION_TEXT[String(d.kind)] ?? "Needs your input", tone: d.kind === "idle_prompt" ? undefined : "text-attn" };
+      return d.kind === "idle_prompt"
+        ? { badge: "Waiting", tone: "idle", text: "Your turn" }
+        : { badge: "Input", tone: "attn", text: NOTIFICATION_TEXT[String(d.kind)] ?? "Needs your input" };
     case "turn.completed":
-      return { text: "Finished responding" };
+      return { badge: "Done", tone: "ok", text: "Finished responding" };
     case "turn.failed":
-      return { text: `Stopped with an error: ${d.error ?? "unknown"}`, tone: "text-err" };
+      return { badge: "Error", tone: "err", text: String(d.error ?? "unknown") };
     default:
-      return { text: e.type };
+      return { badge: e.type, tone: "neutral" };
   }
 }

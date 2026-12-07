@@ -26,14 +26,21 @@
   }
 }
 
-/* Everything is sized in rem, and rem follows the screen width, so the
-   board reads the same on a 1080p or 4K workbench monitor. */
+/* Everything is sized in rem. On large screens rem follows the window width
+   (about 170rem across), so the board looks the same on a laptop, a 1080p
+   monitor or a 4K TV. Phones use the stacked layout at a fixed size. */
 html {
-  font-size: clamp(14px, 0.62vw + 6px, 34px);
+  font-size: 14px;
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+@media (min-width: 1024px) {
+  html {
+    font-size: max(9px, calc(100vw / 170));
+  }
 }
 
 body {
