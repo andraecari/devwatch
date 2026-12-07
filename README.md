@@ -1,22 +1,26 @@
 # DevWatch
 
-I use Claude Code on a few machines (a MacBook, a Windows desktop, and sometimes my Ubuntu homelab), usually with more than one session going. DevWatch is a dashboard for a spare monitor on my workbench that shows what all of those sessions are doing, so I don't have to go check each terminal.
+A live dashboard for your Claude Code sessions. It shows which sessions are running and on which machine, what Claude is working on, which ones are waiting on you, and the git state of each repo. It's read-only. It just watches.
 
-It shows which sessions are running and where, what Claude is working on, which sessions are waiting on me, and the git state of each repo. It's read-only. It just watches.
+![DevWatch on a 1080p monitor](assets/dashboard.png)
+
+I built it because I use Claude Code on a few machines, usually with more than one session going, and I wanted a spare monitor on my workbench to show what all of them are doing without checking each terminal. But it doesn't need any of that. You can run the server on the same laptop you code on and keep the dashboard open on your phone.
+
+<img src="assets/phone.png" alt="DevWatch on a phone" width="300">
 
 It's early but it works. See [Status](#status).
 
 ## How it works
 
 ```
-Mac / Windows / Linux                              Homelab (Docker)
-  Claude Code hooks ─► collector script ─► queue ──► FastAPI + SQLite ──► browser dashboard
-                       (sanitizes, reads git)        (over Tailscale)      (live via SSE)
+Your machines (Mac, Linux, ...)                   Server (Docker, anywhere)
+  Claude Code hooks ─► collector script ─► queue ──► FastAPI + SQLite ──► dashboard in any browser
+                       (sanitizes, reads git)                             (monitor, laptop, phone)
 ```
 
-Claude Code has [hooks](https://code.claude.com/docs/en/hooks) that run a command when things happen: a session starts, you send a prompt, a tool runs, Claude needs approval, Claude finishes. I add one hook entry per event to `~/.claude/settings.json`, so every project gets picked up without any per-project setup.
+Claude Code has [hooks](https://code.claude.com/docs/en/hooks) that run a command when things happen: a session starts, you send a prompt, a tool runs, Claude needs approval, Claude finishes. The installer adds one hook entry per event to `~/.claude/settings.json`, so every project gets picked up without any per-project setup.
 
-Each hook runs a small Python script in the background (`"async": true`), so it never slows Claude down. The script throws away everything sensitive, reads the repo's git status, and saves the event to a local queue. Then it tries to send the queue to the server. If the server's down or the laptop isn't home, events wait in the queue until they can be sent.
+Each hook runs a small Python script in the background (`"async": true`), so it never slows Claude down. The script throws away everything sensitive, reads the repo's git status, and saves the event to a local queue. Then it tries to send the queue to the server. If the server's down or unreachable, events wait in the queue until they can be sent.
 
 A once-a-minute scheduled task (launchd on the Mac) sends a heartbeat, refreshes git status and retries anything still queued, so the dashboard can tell an idle machine from one that's off.
 
@@ -24,13 +28,13 @@ It doesn't use any Claude usage. The hooks just run a local script, and the serv
 
 ## What it can and can't see
 
-Hooks report most things directly. The rest has to be guessed, and the dashboard will show which is which.
+Hooks report most things directly. The rest has to be guessed, and the dashboard shows which is which: a solid dot means an event confirmed it, a hollow ring means it's a guess.
 
 | Status | Comes from |
 |---|---|
 | Working | You sent a prompt, or a tool started or finished |
-| Waiting for approval | A permission request |
-| Waiting for input | Claude Code's "waiting for your input" notification |
+| Needs approval | A permission request |
+| Needs input | Claude is asking you something |
 | Idle | Claude finished responding |
 | Error | The turn failed (rate limit, API error) |
 | Ended | The session closed |
@@ -41,7 +45,7 @@ Sessions that have been quiet for 12 hours drop off the board, since a terminal 
 
 There's no progress bar, because Claude Code doesn't report progress. The best it can honestly say is "working since 14:02, last ran `npm test`".
 
-## What leaves my machine
+## What leaves your machine
 
 Only a short list of fields is copied out of each hook event. Everything else is dropped.
 
@@ -52,7 +56,62 @@ The Bash redactor masks env assignments, secret-looking flags (`--token`, `--pas
 
 ## Same project, different machines
 
-A project is identified by its `origin` remote, like `github.com/me/repo`, so the same repo on my Mac and my PC shows up as one project. Without a remote it falls back to the repo's first commit, which is the same in every clone, and outside git it uses the folder path. Git worktrees count as the same project, tracked separately by branch.
+A project is identified by its `origin` remote, like `github.com/me/repo`, so the same repo on two machines shows up as one project. Without a remote it falls back to the repo's first commit, which is the same in every clone, and outside git it uses the folder path. Git worktrees count as the same project, tracked separately by branch.
+
+## Setup
+
+There are three pieces: the server, the collector on each machine you code on, and a browser to look at it.
+
+### 1. Server
+
+It's one Docker container. Run it wherever suits you.
+
+**On the machine you code on.** From this repo:
+
+```sh
+./scripts/init-env.sh        # creates .env with an enroll token and a dashboard password, and prints the password
+docker compose up -d --build
+```
+
+The dashboard is now at http://localhost:8420. It's only up while that machine is awake.
+
+**On another machine over SSH** (a home server, a Raspberry Pi, anything with Docker):
+
+```sh
+echo "DEVWATCH_HOST=me@homelab" > .deploy.env    # git-ignored
+./scripts/deploy.sh
+```
+
+That copies the server to `~/apps/devwatch` on that machine, runs `init-env.sh` there and starts the container. Run it again to update. Either way, the database lives in `data/` and the secrets in `.env`, and updates never touch them.
+
+### 2. Each machine you code on
+
+It needs Python 3.9+ and git, which macOS already has. Clone this repo and install with the enroll token from the server's `.env`:
+
+```sh
+export DEVWATCH_ENROLL_TOKEN=...   # DEVWATCH_ENROLL_TOKEN from the server's .env
+python3 collector/devwatch.py install --server http://localhost:8420 --name macbook
+python3 collector/devwatch.py status
+```
+
+Use the server's address instead of `localhost` if it's on another machine. `install` does this:
+
+- registers the machine and saves its own token in `~/.devwatch/config.json`
+- copies the collector to `~/.devwatch/collector/`. The hooks run that copy, so editing the repo can't break live sessions
+- adds the hooks to `~/.claude/settings.json`, after backing it up. Other hooks are left alone
+- sets up the once-a-minute heartbeat (launchd on the Mac; Linux and Windows aren't done yet)
+
+Claude Code picks up the hooks right away, even in sessions that are already open. After changing the collector, `python3 collector/devwatch.py update` copies the new version in without registering again. `uninstall` takes everything back out but leaves the config and queue.
+
+### 3. Looking at it
+
+Open the server's address in any browser and log in with `DEVWATCH_DASHBOARD_PASSWORD` from the server's `.env`. The login lasts a year. Changing the password logs every browser out.
+
+- **On a phone at home:** use the server machine's local IP, like `http://192.168.1.20:8420` (`ipconfig getifaddr en0` on a Mac). Phone and server need to be on the same Wi-Fi. "Add to Home Screen" makes it open like an app.
+- **On a phone anywhere:** put both on [Tailscale](https://tailscale.com) and use the server's Tailscale name. That's what I do.
+- **On a dedicated monitor:** open it fullscreen. The layout scales with the screen width, so it reads the same at 1080p or 4K.
+
+Don't expose it straight to the internet. It's meant for a home network or a tailnet. If you do put it behind a reverse proxy, use HTTPS; the login cookie switches to secure automatically.
 
 ## Repo layout
 
@@ -64,50 +123,11 @@ collector/   Python 3.9+, standard library only, so nothing to install on each m
     redact.py  gitinfo.py  spool.py  hook.py  ...
   tests/
 schema/      event.v1.json (the event format) and fixtures/ (sample hook payloads)
-tools/hook-capture/   temporary: logs raw hook payloads so I can see what Claude Code really sends
 server/      FastAPI + SQLite, runs in Docker
 web/         React + TypeScript + Tailwind dashboard, built into the server image
-compose.yml  what runs on the homelab
-scripts/deploy.sh
+tools/hook-capture/   temporary: logs raw hook payloads to see what Claude Code really sends
+scripts/     init-env.sh, deploy.sh
 ```
-
-## Setup
-
-There are three pieces: the server on the homelab, the collector on each machine I code on, and a browser on the workbench.
-
-### 1. Server (homelab)
-
-From this repo on the Mac, with the homelab's SSH login in a git-ignored `.deploy.env`:
-
-```sh
-echo "DEVWATCH_HOST=me@homelab" > .deploy.env
-./scripts/deploy.sh
-```
-
-That copies the server and dashboard to `~/apps/devwatch` on the homelab (over SSH), builds the Docker image there and starts it on port 8420. The first run also creates `~/apps/devwatch/.env` with a random enroll token and dashboard password. The database lives in `~/apps/devwatch/data`. Neither gets touched by later deploys, so updating is just running the script again.
-
-### 2. Each machine I code on
-
-The machine needs Python 3.9+ and git, which macOS already has. Clone this repo, grab the enroll token from the homelab, and install:
-
-```sh
-export DEVWATCH_ENROLL_TOKEN=$(ssh me@homelab "grep ^DEVWATCH_ENROLL_TOKEN= ~/apps/devwatch/.env | cut -d= -f2")
-python3 collector/devwatch.py install --server http://homelab:8420 --name macbook-air
-python3 collector/devwatch.py status
-```
-
-`install` does this:
-
-- registers the machine and saves its own token in `~/.devwatch/config.json`
-- copies the collector to `~/.devwatch/collector/`. The hooks run that copy, so editing the repo can't break live sessions
-- adds the hooks to `~/.claude/settings.json`, after backing it up. Other hooks are left alone
-- sets up the once-a-minute heartbeat (launchd on the Mac; Windows and Linux aren't done yet)
-
-Claude Code picks up the hooks right away, even in sessions that are already open. After changing the collector, `python3 collector/devwatch.py update` copies the new version in without registering again. `uninstall` takes everything back out but leaves the config and queue.
-
-### 3. Workbench
-
-Open http://homelab:8420 in a browser, log in with the password from the homelab `.env` (`DEVWATCH_DASHBOARD_PASSWORD`), and make it fullscreen. The login lasts a year. Changing the password logs every browser out.
 
 ## Development
 
@@ -118,27 +138,29 @@ cd web && npm install && npm run dev                                 # dashboard
 python3 collector/devwatch.py queue                                  # what's waiting to be sent
 ```
 
-Server tests run in Docker so nothing server-related gets installed on the Mac.
+Server tests run in Docker so nothing server-related needs installing on your machine.
 
 ### Hook capture (temporary)
 
-While building the collector I ran a script that logs every raw hook payload to `~/.devwatch/capture/`, to see what Claude Code actually sends. The files include the start of my prompts, so they never leave the machine. It goes away once the open questions below are answered.
+While building the collector I ran a script that logs every raw hook payload to `~/.devwatch/capture/`, to see what Claude Code actually sends. The files include the start of your prompts, so they never leave the machine. It goes away once the open questions below are answered.
 
 ```sh
+python3 tools/hook-capture/install_capture.py            # backs up settings.json first
 python3 tools/hook-capture/summarize.py                  # what came in
 python3 tools/hook-capture/install_capture.py --remove   # take it out
 ```
 
 ## Status
 
-Working on the Mac, with the server on the homelab:
+Working on macOS, with the server anywhere Docker runs:
 
 - [x] Collector: hooks, secret masking, git status, local queue, heartbeat
 - [x] Server: machine registration, event ingestion, session state, 30 days of history
-- [x] Dashboard: live, password-protected
-- [ ] Windows (on hold, I mostly use the Mac right now)
+- [x] Dashboard: live, password-protected, works on a big monitor or a phone
+- [ ] Subagents: show when a session has subagents running, and what each one is doing. Next up
 - [ ] Linux heartbeat (systemd timer)
+- [ ] Windows
 
 Still to figure out from the capture: whether closing a terminal window sends `SessionEnd`, and what Esc sends, if anything.
 
-Later, maybe: token and cost numbers, other agents like Codex, subagent tracking.
+Later, maybe: token and cost numbers, other agents like Codex.

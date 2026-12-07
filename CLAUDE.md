@@ -1,6 +1,6 @@
 # DevWatch
 
-Read-only dashboard for Claude Code sessions across my machines. Hooks run a collector script on
+Read-only live dashboard for Claude Code sessions, viewable from any browser (big monitor or phone). Hooks run a collector script on
 each dev machine, which queues sanitized events and sends them to a FastAPI server. A React
 dashboard shows them live. `README.md` covers how it works and what's built so far. Machine-specific notes (hostnames, SSH) go in
 `CLAUDE.local.md`, which is git-ignored.
@@ -24,10 +24,11 @@ dashboard shows them live. `README.md` covers how it works and what's built so f
 - Sessions can show up without a `SessionStart` (hooks load into sessions that were already open), so the
   server creates a session from whatever event it sees first.
 
-## Not yet
+## Next and not yet
 
-Subagent monitoring, other providers, remote control, orchestration, OpenTelemetry. Keep the
-`provider` and `agent_id` fields, but don't build the features.
+Next: subagent monitoring (events already carry `session.agent_id`; hooks also have SubagentStart/Stop).
+Not yet: other providers, remote control, orchestration, OpenTelemetry. Keep the `provider` field,
+but don't build those.
 
 ## Conventions
 
