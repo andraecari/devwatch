@@ -24,6 +24,7 @@ export const STATUS: Record<Status, { label: string; text: string; dot: string; 
   awaiting_input: { label: "Needs input", text: "text-attn", dot: "bg-attn border-attn", pill: "bg-attn/15" },
   error: { label: "Error", text: "text-err", dot: "bg-err border-err", pill: "bg-err/15" },
   working: { label: "Working", text: "text-work", dot: "bg-work border-work", pill: "bg-work/15" },
+  active: { label: "Active", text: "text-active", dot: "bg-active border-active", pill: "bg-active/15" },
   stale: { label: "No updates", text: "text-mute", dot: "border-mute", pill: "" },
   idle: { label: "Idle", text: "text-mute", dot: "bg-idle border-idle", pill: "bg-idle/20" },
   ended: { label: "Ended", text: "text-faint", dot: "border-faint", pill: "" },
@@ -34,9 +35,10 @@ const PRIORITY: Record<Status, number> = {
   awaiting_input: 0,
   error: 1,
   working: 2,
-  stale: 3,
-  idle: 4,
-  ended: 5,
+  active: 3,
+  stale: 4,
+  idle: 5,
+  ended: 6,
 };
 
 export function bySessionPriority(a: Session, b: Session): number {
@@ -61,7 +63,7 @@ const NOTIFICATION_TEXT: Record<string, string> = {
   permission_prompt: "Waiting for approval",
 };
 
-type BadgeTone = "neutral" | "work" | "attn" | "err" | "ok" | "idle";
+type BadgeTone = "neutral" | "work" | "active" | "attn" | "err" | "ok" | "idle";
 
 /** A feed event as a type label plus a short line. */
 export function describe(e: FeedEvent): { badge: string; tone: BadgeTone; text?: string; code?: string } {
@@ -89,7 +91,7 @@ export function describe(e: FeedEvent): { badge: string; tone: BadgeTone; text?:
         ? { badge: "Waiting", tone: "idle", text: "Your turn" }
         : { badge: "Input", tone: "attn", text: NOTIFICATION_TEXT[String(d.kind)] ?? "Needs your input" };
     case "turn.completed":
-      return { badge: "Done", tone: "ok", text: "Finished responding" };
+      return { badge: "Done", tone: "active", text: "Finished responding" };
     case "turn.failed":
       return { badge: "Error", tone: "err", text: String(d.error ?? "unknown") };
     default:

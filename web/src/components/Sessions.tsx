@@ -27,6 +27,8 @@ export function railColor(sessions: Session[]): string {
       return "bg-err";
     case "working":
       return "bg-work";
+    case "active":
+      return "bg-active";
     case "idle":
       return "bg-idle/60";
     default:
@@ -115,7 +117,7 @@ function ProjectHeading({ project, sessions, machines, now }: {
       {shown.map((r) => (
         <span key={`${r.machine_id}${r.worktree_path}`} className="flex min-w-0 flex-wrap items-center gap-2 text-base lg:shrink-0 lg:text-xl">
           <RepoLine repo={r} />
-          {r.is_worktree && <Badge tone="work">worktree {basename(r.worktree_path)}</Badge>}
+          {r.is_worktree && <Badge tone="active">worktree {basename(r.worktree_path)}</Badge>}
           {severalMachines && <Badge>{machines.get(r.machine_id)?.name ?? r.machine_id}</Badge>}
         </span>
       ))}
@@ -139,7 +141,7 @@ export function RepoLine({ repo }: { repo: Repo }) {
       ) : (
         <Badge tone="ok">clean</Badge>
       )}
-      {repo.ahead ? <Badge tone="work" title="Commits not pushed">↑{repo.ahead}</Badge> : null}
+      {repo.ahead ? <Badge tone="active" title="Commits not pushed">↑{repo.ahead}</Badge> : null}
       {repo.behind ? <Badge tone="idle" title="Commits to pull">↓{repo.behind}</Badge> : null}
     </>
   );

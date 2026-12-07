@@ -36,14 +36,14 @@ export function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="rounded-md border border-line bg-raised px-4 py-3 text-xl text-ink outline-none focus-visible:border-work focus-visible:ring-2 focus-visible:ring-work/40"
+            className="rounded-md border border-line bg-raised px-4 py-3 text-xl text-ink outline-none focus-visible:border-active focus-visible:ring-2 focus-visible:ring-active/40"
           />
         </label>
         {error && <p className="text-lg text-err">{error}</p>}
         <button
           type="submit"
           disabled={busy || !password}
-          className="rounded-md bg-work px-4 py-3 text-xl font-bold text-bg disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-work"
+          className="rounded-md bg-active px-4 py-3 text-xl font-bold text-bg disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-active"
         >
           {busy ? "Logging in…" : "Log in"}
         </button>

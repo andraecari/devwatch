@@ -2,6 +2,7 @@
 
 export type Status =
   | "working"
+  | "active"
   | "awaiting_approval"
   | "awaiting_input"
   | "idle"

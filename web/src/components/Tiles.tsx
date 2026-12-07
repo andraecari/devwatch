@@ -16,6 +16,7 @@ const TITLE: Record<string, string> = {
   "bg-attn": "text-attn",
   "bg-err": "text-err",
   "bg-work": "text-work",
+  "bg-active": "text-active",
 };
 
 export function Tiles({ groups, quietProjects, machines, now }: Props) {
@@ -152,11 +153,11 @@ function Subagents({ agents, now }: { agents: Subagent[]; now: number }) {
               ].join(" ")}
             >
               <div className={`overflow-hidden rounded-md bg-bg ${done ? "opacity-55" : ""}`}>
-                <div aria-hidden className={`h-1 ${done ? "bg-ok/70" : "bg-work"}`} />
+                <div aria-hidden className={`h-1 ${done ? "bg-idle/60" : "bg-work"}`} />
                 <div className="px-3 pt-2 pb-2.5">
                   <div className="flex items-center justify-between gap-2 text-base">
                     <p className="min-w-0 truncate">
-                      <Badge tone={done ? "ok" : "work"}>{done ? "done" : a.agent_type}</Badge>{" "}
+                      <Badge tone={done ? "idle" : "work"}>{done ? "done" : a.agent_type}</Badge>{" "}
                       <span className={`text-lg ${done ? "text-mute" : ""}`}>{a.label}</span>
                     </p>
                     <span className="tabular shrink-0 text-mute">{since(a.status_at, now)}</span>

@@ -42,8 +42,50 @@ function useLayout(): [Layout, (l: Layout) => void] {
   return [layout, setLayout];
 }
 
+type Size = "s" | "m" | "l";
+const SCALE: Record<Size, number> = { s: 0.7, m: 0.85, l: 1 }; // l fits two tiles per row
+
+/** Text size, remembered per browser. ?size=s|m|l in the URL also works. */
+function useSize(): [Size, (s: Size) => void] {
+  const [size, setSize] = useState<Size>(() => {
+    const saved = new URLSearchParams(window.location.search).get("size") ?? localStorage.getItem("devwatch.size");
+    return saved === "s" || saved === "m" ? saved : "l";
+  });
+  useEffect(() => {
+    localStorage.setItem("devwatch.size", size);
+    document.documentElement.style.setProperty("--dw-scale", String(SCALE[size]));
+  }, [size]);
+  return [size, setSize];
+}
+
+/** A small segmented control, like the Tiles/List switch. */
+function Segmented<T extends string>({ label, options, value, onChange, uppercase = false }: {
+  label: string;
+  options: readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  uppercase?: boolean;
+}) {
+  return (
+    <div role="group" aria-label={label} className="hidden gap-1 rounded-md bg-line/60 p-1 text-base lg:flex">
+      {options.map((o) => (
+        <button
+          key={o}
+          type="button"
+          aria-pressed={value === o}
+          onClick={() => onChange(o)}
+          className={`rounded px-3 py-0.5 focus-visible:outline-2 focus-visible:outline-active ${uppercase ? "uppercase" : "capitalize"} ${value === o ? "bg-bg text-ink" : "text-mute hover:text-ink"}`}
+        >
+          {o}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Board({ state, connection, now }: { state: State; connection: Connection; now: number }) {
   const [layout, setLayout] = useLayout();
+  const [size, setSize] = useSize();
   const view = useMemo(() => arrange(state, now), [state, now]);
   const machines = useMemo(() => new Map(state.machines.map((m) => [m.id, m])), [state.machines]);
   const projects = useMemo(() => new Map(state.projects.map((p) => [p.id, p])), [state.projects]);
@@ -67,19 +109,8 @@ function Board({ state, connection, now }: { state: State; connection: Connectio
         </div>
         <div className="flex items-baseline gap-8">
           {connection !== "live" && <p className="text-base text-attn lg:text-xl">Connection lost, reconnecting…</p>}
-          <div role="group" aria-label="Layout" className="hidden gap-1 rounded-md bg-line/60 p-1 text-base lg:flex">
-            {(["tiles", "list"] as const).map((l) => (
-              <button
-                key={l}
-                type="button"
-                aria-pressed={layout === l}
-                onClick={() => setLayout(l)}
-                className={`rounded px-3 py-0.5 capitalize focus-visible:outline-2 focus-visible:outline-work ${layout === l ? "bg-bg text-ink" : "text-mute hover:text-ink"}`}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Text size" options={["s", "m", "l"] as const} value={size} onChange={setSize} uppercase />
+          <Segmented label="Layout" options={["tiles", "list"] as const} value={layout} onChange={setLayout} />
           <p className="tabular text-xl lg:text-3xl">{clockTime(new Date(now).toISOString())}</p>
         </div>
       </header>
@@ -128,6 +159,7 @@ function arrange(state: State, now: number) {
   const counts = [
     { label: "need you", n: count(needsYou), tone: "attn" as const },
     { label: "working", n: count((s) => s.status === "working"), tone: "work" as const },
+    { label: "active", n: count((s) => s.status === "active"), tone: "active" as const },
     { label: "idle", n: count((s) => s.status === "idle" || s.status === "stale"), tone: "idle" as const },
   ].filter((c) => c.n > 0);
 

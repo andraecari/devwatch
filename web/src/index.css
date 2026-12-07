@@ -10,7 +10,8 @@
   --color-ink: #e4e7eb;
   --color-mute: #8c95a1;
   --color-faint: #5d6673;
-  --color-work: #6cb4ee;
+  --color-work: #6cc59a;
+  --color-active: #6cb4ee;
   --color-attn: #f2b43d;
   --color-err: #ee6a5f;
   --color-idle: #6e7783;
@@ -27,8 +28,9 @@
 }
 
 /* Everything is sized in rem. On large screens rem follows the window width
-   (about 170rem across), so the board looks the same on a laptop, a 1080p
-   monitor or a 4K TV. Phones use the stacked layout at a fixed size. */
+   (about 140rem across, which fits two project tiles per row), so the board
+   looks the same on a laptop, a 1080p monitor or a 4K TV. The S/M/L control
+   scales it via --dw-scale. Phones use the stacked layout at a fixed size. */
 html {
   font-size: 14px;
   background: var(--color-bg);
@@ -39,7 +41,7 @@ html {
 
 @media (min-width: 1024px) {
   html {
-    font-size: max(9px, calc(100vw / 170));
+    font-size: max(9px, calc(100vw / 140 * var(--dw-scale, 1)));
   }
 }
 
