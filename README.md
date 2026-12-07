@@ -1,6 +1,6 @@
 # DevWatch
 
-A live dashboard for your Claude Code sessions. It shows which sessions are running and on which machine, what Claude is working on, which ones are waiting on you, and the git state of each repo. It just watches: the only thing you can change from it is which sessions it shows.
+A live dashboard for Claude Code sessions. It shows which sessions are running and on which machine, what Claude is working on, which ones are waiting on you, and the git state of each repo. It just watches: the only thing you can change from it is which sessions it shows.
 
 ![DevWatch dashboard](assets/screenshot.png)
 
