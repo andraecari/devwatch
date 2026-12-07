@@ -1,6 +1,7 @@
 import { since } from "../format";
 import type { Machine, Project, Session, Subagent } from "../types";
 import { Badge } from "./Badge";
+import { HideButton } from "./HideButton";
 import { QuietProjects, RepoLine, railColor, reposFor, toolLabel } from "./Sessions";
 import { StatusLabel } from "./StatusDot";
 
@@ -90,12 +91,13 @@ function TileSession({ session: s, machine, now }: { session: Session; machine?:
   const headline = a?.description ?? a?.summary;
   const code = a?.description ? a.summary : undefined;
   return (
-    <li className="text-xl">
+    <li className={`text-xl ${s.hidden ? "opacity-50" : ""}`}>
       <div className="flex items-center justify-between gap-3">
         <StatusLabel session={s} />
         <span className="flex items-center gap-3 text-lg text-mute">
           <Badge tone={machine?.online === false ? "idle" : "neutral"}>{machine?.name ?? s.machine_id}</Badge>
           <span className="tabular">{since(s.status_at, now)}</span>
+          <HideButton session={s} />
         </span>
       </div>
       <p className="mt-2 line-clamp-2 break-words">

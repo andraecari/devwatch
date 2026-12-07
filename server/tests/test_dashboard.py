@@ -63,3 +63,8 @@ def test_no_password_means_open(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"), enroll_token="e", dashboard_password="")
     with TestClient(app) as c:
         assert c.get("/api/v1/state").status_code == 200
+
+
+def test_hide_needs_login(client):
+    assert client.post("/api/v1/sessions/1/hide").status_code == 401
+    assert client.post("/api/v1/sessions/1/unhide").status_code == 401

@@ -1,6 +1,7 @@
 import { basename, since } from "../format";
 import type { Machine, Project, Repo, Session } from "../types";
 import { Badge } from "./Badge";
+import { HideButton } from "./HideButton";
 import { StatusLabel } from "./StatusDot";
 
 interface Props {
@@ -161,7 +162,7 @@ function SessionRow({ session: s, machine, now }: { session: Session; machine?: 
   const pathLike = !a?.description && !!a?.summary;
 
   return (
-    <li className={`${ROW} text-lg lg:text-2xl ${ended ? "opacity-50" : ""}`}>
+    <li className={`${ROW} text-lg lg:text-2xl ${ended || s.hidden ? "opacity-50" : ""}`}>
       <div className="order-1 lg:order-none">
         <StatusLabel session={s} />
       </div>
@@ -188,8 +189,9 @@ function SessionRow({ session: s, machine, now }: { session: Session; machine?: 
           </p>
         )}
       </div>
-      <p className={`order-5 truncate text-base lg:text-2xl ${WIDE}`}>
+      <p className={`order-5 flex items-center gap-2 truncate text-base lg:text-2xl ${WIDE}`}>
         <Badge tone={machine?.online === false ? "idle" : "neutral"}>{machine?.name ?? s.machine_id}</Badge>
+        <HideButton session={s} />
       </p>
       <p className="order-2 tabular text-right text-mute lg:order-none" title={`Since ${new Date(s.status_at).toLocaleString()}`}>
         {since(s.status_at, now)}

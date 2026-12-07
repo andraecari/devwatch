@@ -10,7 +10,7 @@ export function Machines({ machines, sessions, now }: { machines: Machine[]; ses
       ) : (
         <ul className="mt-3 flex flex-col gap-3">
           {machines.map((m) => {
-            const active = sessions.filter((s) => s.machine_id === m.id && s.status !== "ended").length;
+            const active = sessions.filter((s) => s.machine_id === m.id && s.status !== "ended" && !s.hidden).length;
             return (
               <li key={m.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-3 text-lg lg:text-xl">
                 <span

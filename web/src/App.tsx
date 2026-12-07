@@ -85,7 +85,8 @@ function Segmented<T extends string>({ label, options, value, onChange, uppercas
 function Board({ state, connection, now }: { state: State; connection: Connection; now: number }) {
   const [layout, setLayout] = useLayout();
   const [size, setSize] = useSize();
-  const view = useMemo(() => arrange(state, now), [state, now]);
+  const [showHidden, setShowHidden] = useState(false);
+  const view = useMemo(() => arrange(state, now, showHidden), [state, now, showHidden]);
   const machines = useMemo(() => new Map(state.machines.map((m) => [m.id, m])), [state.machines]);
   const projects = useMemo(() => new Map(state.projects.map((p) => [p.id, p])), [state.projects]);
 
@@ -103,6 +104,16 @@ function Board({ state, connection, now }: { state: State; connection: Connectio
               ))
             ) : (
               <span className="text-mute">No open sessions</span>
+            )}
+            {view.hidden > 0 && (
+              <button
+                type="button"
+                aria-pressed={showHidden}
+                onClick={() => setShowHidden(!showHidden)}
+                className="rounded px-2 text-faint hover:text-ink focus-visible:outline-2 focus-visible:outline-active"
+              >
+                {showHidden ? `Hide ${view.hidden} again` : `${view.hidden} hidden`}
+              </button>
             )}
           </p>
         </div>
@@ -133,9 +144,11 @@ function Board({ state, connection, now }: { state: State; connection: Connectio
   );
 }
 
-function arrange(state: State, now: number) {
-  // Ended sessions are done with; their projects drop to "Other projects".
-  const visible = state.sessions.filter((s) => s.status !== "ended").sort(bySessionPriority);
+function arrange(state: State, now: number, showHidden: boolean) {
+  // Ended sessions are done with, and so are hidden ones unless asked for; their projects drop to "Recent".
+  const open = state.sessions.filter((s) => s.status !== "ended");
+  const hidden = open.filter((s) => s.hidden).length;
+  const visible = open.filter((s) => showHidden || !s.hidden).sort(bySessionPriority);
 
   // Group by project, keeping the most urgent project first.
   const byProject = new Map<number | string, Session[]>();
@@ -154,7 +167,7 @@ function arrange(state: State, now: number) {
     .filter((p) => !shown.has(p.id) && now - Date.parse(p.last_activity_at) < QUIET_PROJECTS_WITHIN_MS)
     .slice(0, QUIET_PROJECTS);
 
-  const count = (pred: (s: Session) => boolean) => visible.filter(pred).length;
+  const count = (pred: (s: Session) => boolean) => visible.filter((s) => !s.hidden && pred(s)).length;
   const counts = [
     { label: "need you", n: count(needsYou), tone: "attn" as const },
     { label: "working", n: count((s) => s.status === "working"), tone: "work" as const },
@@ -162,5 +175,5 @@ function arrange(state: State, now: number) {
     { label: "idle", n: count((s) => s.status === "idle" || s.status === "stale"), tone: "idle" as const },
   ].filter((c) => c.n > 0);
 
-  return { needsYou: visible.filter(needsYou), groups, quietProjects, counts };
+  return { needsYou: visible.filter(needsYou), groups, quietProjects, counts, hidden };
 }

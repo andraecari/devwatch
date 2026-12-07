@@ -51,6 +51,7 @@ def read_state(conn: sqlite3.Connection, now: datetime, stale_after: timedelta,
         s["activity"] = json.loads(s["activity"]) if s["activity"] else None
         s["attention"] = json.loads(s["attention"]) if s["attention"] else None
         s["stale_reason"] = None
+        s["hidden"] = bool(s.pop("hidden_at"))
         if s["status"] != "ended":
             # Guesses, shown as such: the machine went away (lid closed, asleep, off), or a
             # "working" session went silent (Esc sends nothing, or the terminal was killed).

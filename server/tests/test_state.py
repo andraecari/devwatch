@@ -281,3 +281,32 @@ def test_feed_marks_subagent_events(api):
              agent_ev("tool.started", 3, tool="Read", summary="README.md"))
     top = api.state()["events"][0]
     assert (top["agent_id"], top["agent_type"], top["agent_label"]) == ("a1", "Explore", "Look around")
+
+
+def test_hide_idle_session_until_it_changes(api):
+    api.send(ev("session.started", 0, source="startup"))
+    sid = api.session()["id"]
+    assert api.session()["hidden"] is False
+    assert api.client.post(f"/api/v1/sessions/{sid}/hide").status_code == 200
+    assert api.session()["hidden"] is True
+    api.send(ev("attention.input_needed", 5, kind="idle_prompt"))  # ignored, so it stays hidden
+    assert api.session()["hidden"] is True
+    api.send(ev("prompt.submitted", 10))
+    s = api.session()
+    assert (s["status"], s["hidden"]) == ("working", False)
+
+
+def test_only_idle_sessions_can_be_hidden(api):
+    api.send(ev("prompt.submitted", 0))
+    sid = api.session()["id"]
+    assert api.client.post(f"/api/v1/sessions/{sid}/hide").status_code == 409
+    assert api.client.post("/api/v1/sessions/9999/hide").status_code == 404
+    assert api.session()["hidden"] is False
+
+
+def test_unhide(api):
+    api.send(ev("session.started", 0, source="startup"))
+    sid = api.session()["id"]
+    api.client.post(f"/api/v1/sessions/{sid}/hide")
+    assert api.client.post(f"/api/v1/sessions/{sid}/unhide").status_code == 200
+    assert api.session()["hidden"] is False

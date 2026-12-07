@@ -84,6 +84,8 @@ export interface Session {
   ended_at: string | null;
   end_reason: string | null;
   last_event_at: string;
+  /** Hidden from the board by hand. Only idle sessions can be; the next status change undoes it. */
+  hidden: boolean;
   subagents: Subagent[];
 }
 

@@ -4,6 +4,8 @@
     POST /api/v1/events              machine token -> store and apply a batch
     GET  /api/v1/state               current machines, projects, sessions, recent events
     GET  /api/v1/stream              the same state as server-sent events, on every change and every 15s
+    POST /api/v1/sessions/{id}/hide  take an idle session off the board (back on its next status change)
+    POST /api/v1/sessions/{id}/unhide
     GET  /api/v1/session             is a dashboard password needed, and is this browser logged in
     POST /api/v1/login | /logout     dashboard password -> long-lived cookie
     GET  /api/v1/health
@@ -177,6 +179,28 @@ def create_app(db_path: str | None = None, enroll_token: str | None = None,
     def current_state(request: Request):
         require_viewer(request)
         return snapshot()
+
+    @app.post("/api/v1/sessions/{session_id}/hide")
+    def hide(session_id: int, request: Request):
+        """Take an idle session off the board. It comes back on its next status change."""
+        require_viewer(request)
+        s = next((s for s in snapshot()["sessions"] if s["id"] == session_id), None)
+        if s is None:
+            raise HTTPException(404, "No such session")
+        if s["status"] != "idle":
+            raise HTTPException(409, "Only idle sessions can be hidden")
+        with lock:
+            conn.execute("UPDATE sessions SET hidden_at = ? WHERE id = ?", (now_iso(), session_id))
+        notify_changed()
+        return {"ok": True}
+
+    @app.post("/api/v1/sessions/{session_id}/unhide")
+    def unhide(session_id: int, request: Request):
+        require_viewer(request)
+        with lock:
+            conn.execute("UPDATE sessions SET hidden_at = NULL WHERE id = ?", (session_id,))
+        notify_changed()
+        return {"ok": True}
 
     @app.get("/api/v1/stream")
     async def stream(request: Request):

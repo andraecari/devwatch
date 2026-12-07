@@ -1,6 +1,6 @@
 # DevWatch
 
-A live dashboard for your Claude Code sessions. It shows which sessions are running and on which machine, what Claude is working on, which ones are waiting on you, and the git state of each repo. It's read-only. It just watches.
+A live dashboard for your Claude Code sessions. It shows which sessions are running and on which machine, what Claude is working on, which ones are waiting on you, and the git state of each repo. It just watches: the only thing you can change from it is which sessions it shows.
 
 ![DevWatch dashboard](assets/screenshot.png)
 
@@ -43,6 +43,8 @@ Hooks report most things directly. The rest has to be guessed, and the dashboard
 Subagents show up on their own. When a session starts one, it appears as a small tile under that session with its type, the job it was given and what it's doing right now, joined to the session by a line. Running ones are green and always shown. Finished ones stay, greyed out with their name, until the session starts another subagent or 5 minutes pass. Their tool calls are tagged in the activity feed too.
 
 Sessions that have been quiet for 12 hours drop off the board too, since a terminal closed without exiting never says it ended.
+
+An idle session you don't care about, like a Claude Desktop chat you left open, can be hidden with its Hide button. The session itself isn't touched. It comes back on its own the moment it does anything (a prompt, a tool, a question), and the "N hidden" link in the header shows hidden ones so you can unhide them. Otherwise it drops off after 12 hours like any other quiet session.
 
 Each project is a tile, colored by its most urgent session: amber needs you, red is an error, green is working, blue is active. Anything that needs you also gets a slim strip across the top. There's a List layout too, and an S/M/L size switch: L fits two tiles per row, S and M fit more. Both are in the header and remembered per browser, or set them in the URL (`?layout=list`, `?size=m`).
 

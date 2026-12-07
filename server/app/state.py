@@ -167,8 +167,9 @@ def _upsert_session(conn, event: Event, occurred: str, project_id: int | None) -
     if change and (status_at is None or occurred >= status_at):
         ended = change["status"] == "ended"
         conn.execute(
+            # Any new status brings a hidden session back: hiding is only for a quiet, idle one.
             "UPDATE sessions SET status = ?, status_source = 'confirmed', status_at = ?,"
-            " attention = ?, ended_at = ?, end_reason = ? WHERE id = ?",
+            " attention = ?, ended_at = ?, end_reason = ?, hidden_at = NULL WHERE id = ?",
             (change["status"], occurred, change["attention"], occurred if ended else None,
              change.get("end_reason") if ended else None, session_id),
         )
