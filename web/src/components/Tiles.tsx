@@ -2,7 +2,7 @@ import { since } from "../format";
 import type { Machine, Project, Session, Subagent } from "../types";
 import { Badge } from "./Badge";
 import { HideButton } from "./HideButton";
-import { QuietProjects, RepoLine, railColor, reposFor, toolLabel } from "./Sessions";
+import { RepoLine, railColor, reposFor, toolLabel } from "./Sessions";
 import { StatusLabel } from "./StatusDot";
 
 interface Props {
@@ -39,7 +39,6 @@ export function Tiles({ groups, quietProjects, machines, now }: Props) {
           <Tile key={project?.id ?? `none-${sessions[0].id}`} project={project} sessions={sessions} machines={machines} now={now} />
         ))}
       </div>
-      <QuietProjects projects={quietProjects} now={now} />
     </div>
   );
 }

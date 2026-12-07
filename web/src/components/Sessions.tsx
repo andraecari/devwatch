@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { basename, since } from "../format";
 import type { Machine, Project, Repo, Session } from "../types";
 import { Badge } from "./Badge";
@@ -37,27 +38,69 @@ export function railColor(sessions: Session[]): string {
   }
 }
 
-/** Projects with no open sessions, as a row of compact chips. */
+/** Projects with no open sessions: "Recent" stays put, the chips slide sideways with arrows and faded edges. */
 export function QuietProjects({ projects, now }: { projects: Project[]; now: number }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const update = () =>
+      setMore({ left: el.scrollLeft > 1, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const resize = new ResizeObserver(update);
+    resize.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      resize.disconnect();
+    };
+  }, [projects.length]);
+
   if (projects.length === 0) return null;
+  const slide = (dir: number) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.8, behavior: "smooth" });
+  const fade = `linear-gradient(to right, ${more.left ? "transparent, black 3rem" : "black"}, ${more.right ? "black calc(100% - 3rem), transparent" : "black"})`;
+  const arrow =
+    "absolute top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-line bg-raised " +
+    "text-xl leading-none text-mute shadow-md hover:text-ink focus-visible:outline-2 focus-visible:outline-active";
+
   return (
-    <section aria-label="Recent projects" className="flex flex-wrap items-center gap-2.5 text-base lg:text-lg">
-      <h2 className="mr-1 text-mute">Recent</h2>
-      {projects.map((p) => {
-        const repo = p.repos[0];
-        return (
-          <span key={p.id} className="flex items-center gap-2 rounded-md bg-raised py-1 pr-3 pl-3">
-            <span className="font-bold text-ink/90">{p.name}</span>
-            {repo && (
-              <>
-                <Badge mono>{repo.detached ? "detached" : repo.branch}</Badge>
-                {repo.changed_files ? <Badge tone="attn">{repo.changed_files} changed</Badge> : null}
-              </>
-            )}
-            <span className="tabular text-faint">{since(p.last_activity_at, now)}</span>
-          </span>
-        );
-      })}
+    <section aria-label="Recent projects" className="flex items-center gap-3 border-t border-line px-5 py-3 text-base lg:px-10 lg:text-lg">
+      <h2 className="shrink-0 text-mute">Recent</h2>
+      <div className="relative min-w-0 flex-1">
+        <div
+          ref={row}
+          className="flex gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{ maskImage: fade, WebkitMaskImage: fade }}
+        >
+          {projects.map((p) => {
+            const repo = p.repos[0];
+            return (
+              <span key={p.id} className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md bg-raised py-1 pr-3 pl-3">
+                <span className="font-bold text-ink/90">{p.name}</span>
+                {repo && (
+                  <>
+                    <Badge mono>{repo.detached ? "detached" : repo.branch}</Badge>
+                    {repo.changed_files ? <Badge tone="attn">{repo.changed_files} changed</Badge> : null}
+                  </>
+                )}
+                <span className="tabular text-faint">{since(p.last_activity_at, now)}</span>
+              </span>
+            );
+          })}
+        </div>
+        {more.left && (
+          <button type="button" aria-label="Scroll recent projects left" onClick={() => slide(-1)} className={`${arrow} left-0`}>
+            ‹
+          </button>
+        )}
+        {more.right && (
+          <button type="button" aria-label="Scroll recent projects right" onClick={() => slide(1)} className={`${arrow} right-0`}>
+            ›
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -88,7 +131,6 @@ export function Sessions({ groups, quietProjects, machines, now }: Props) {
         </section>
       ))}
 
-      <QuietProjects projects={quietProjects} now={now} />
     </div>
   );
 }

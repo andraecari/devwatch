@@ -4,7 +4,7 @@ import { Feed } from "./components/Feed";
 import { Login } from "./components/Login";
 import { Machines } from "./components/Machines";
 import { NeedsYou } from "./components/NeedsYou";
-import { Sessions } from "./components/Sessions";
+import { QuietProjects, Sessions } from "./components/Sessions";
 import { Tiles } from "./components/Tiles";
 import { bySessionPriority, clockTime, needsYou } from "./format";
 import { type Connection, useLiveState, useNow } from "./live";
@@ -165,13 +165,17 @@ function Board({ state, connection, now }: { state: State; connection: Connectio
 
 
       <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_30rem]">
-        <main className="lg:min-h-0 lg:overflow-hidden lg:[mask-image:linear-gradient(to_bottom,black_88%,transparent)]">
+        <main className="flex flex-col lg:min-h-0">
+          <div className="lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:[mask-image:linear-gradient(to_bottom,black_88%,transparent)]">
           <NeedsYou sessions={view.needsYou} projects={projects} machines={machines} now={now} />
           {layout === "tiles" ? (
             <Tiles groups={view.groups} quietProjects={view.quietProjects} machines={machines} now={now} />
           ) : (
             <Sessions groups={view.groups} quietProjects={view.quietProjects} machines={machines} now={now} />
           )}
+          </div>
+          {/* Projects with no open sessions, pinned to the bottom; scrolls sideways when there are many. */}
+          <QuietProjects projects={view.quietProjects} now={now} />
         </main>
         <aside className="flex flex-col border-t border-line bg-raised/50 lg:min-h-0 lg:border-t-0 lg:border-l">
           <Feed events={state.events} machines={machines} />
