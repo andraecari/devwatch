@@ -26,10 +26,17 @@ dashboard shows them live. `README.md` covers how it works and what's built so f
 
 ## Next and not yet
 
-Next: subagent monitoring (events already carry `session.agent_id`; hooks also have SubagentStart/Stop).
-The dashboard side is mocked in `web/src/mockSubagents.ts` (`?mock=subagents`); replace it with real server data.
 Not yet: other providers, remote control, orchestration, OpenTelemetry. Keep the `provider` field,
 but don't build those.
+
+## Subagents
+
+- How they're tracked: the main session's Agent tool call (description = label) creates a `subagents` row,
+  `SubagentStart` gives it an `agent_id`, and the Agent tool's result (`tool_response.agentId`) confirms the link.
+  Events from inside a subagent carry `session.agent_id` and update only the subagent, except attention events.
+- This repo's own subagents live in `.claude/agents/`: `test-runner` (run before committing), `redaction-reviewer`
+  (run on any collector change), `capture-analyst` (ask it before designing around hook behaviour). They load when
+  a session starts, so a session that created or changed one needs restarting before it can use it.
 
 ## Conventions
 

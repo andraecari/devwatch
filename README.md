@@ -40,6 +40,8 @@ Hooks report most things directly. The rest has to be guessed, and the dashboard
 | Machine offline (guessed) | The machine's heartbeat stopped, e.g. the laptop lid is closed |
 | No updates (guessed) | Working, then silence for 15 minutes. Usually an Esc interrupt (which doesn't seem to send anything) or a killed terminal |
 
+Subagents show up on their own. When a session starts one, it appears as a small tile under that session with its type, the job it was given and what it's doing right now, joined to the session by a line. Running ones are green and always shown. Finished ones stay, greyed out with their name, until the session starts another subagent or 5 minutes pass. Their tool calls are tagged in the activity feed too.
+
 Sessions that have been quiet for 12 hours drop off the board too, since a terminal closed without exiting never says it ended.
 
 Each project is a tile, colored by its most urgent session: amber needs you, red is an error, green is working, blue is active. Anything that needs you also gets a slim strip across the top. There's a List layout too, and an S/M/L size switch: L fits two tiles per row, S and M fit more. Both are in the header and remembered per browser, or set them in the URL (`?layout=list`, `?size=m`).
@@ -102,7 +104,7 @@ Use the server's address instead of `localhost` if it's on another machine. `ins
 - adds the hooks to `~/.claude/settings.json`, after backing it up. Other hooks are left alone
 - sets up the once-a-minute heartbeat (launchd on the Mac; Linux and Windows aren't done yet)
 
-Claude Code picks up the hooks right away, even in sessions that are already open. After changing the collector, `python3 collector/devwatch.py update` copies the new version in without registering again. `uninstall` takes everything back out but leaves the config and queue.
+Claude Code picks up the hooks right away, even in sessions that are already open. If you installed an older version, run `python3 collector/devwatch.py update` once to get the newer hooks (subagents need two extra ones). After changing the collector, `python3 collector/devwatch.py update` copies the new version in without registering again. `uninstall` takes everything back out but leaves the config and queue.
 
 ### 3. Looking at it
 
@@ -141,6 +143,12 @@ python3 collector/devwatch.py queue                                  # what's wa
 
 Server tests run in Docker so nothing server-related needs installing on your machine.
 
+The repo also has three Claude Code subagents in `.claude/agents/` that I use while working on it. Claude Code picks them up in any new session opened in this folder:
+
+- `test-runner` runs the three test suites and reports the first real failure.
+- `redaction-reviewer` checks collector changes for anything that could leak off the machine, and tries to break the redactor.
+- `capture-analyst` answers questions about what hooks actually send, from the local hook capture, without quoting prompts.
+
 ### Hook capture (temporary)
 
 While building the collector I ran a script that logs every raw hook payload to `~/.devwatch/capture/`, to see what Claude Code actually sends. The files include the start of your prompts, so they never leave the machine. It goes away once the open questions below are answered.
@@ -158,7 +166,7 @@ Working on macOS, with the server anywhere Docker runs:
 - [x] Collector: hooks, secret masking, git status, local queue, heartbeat
 - [x] Server: machine registration, event ingestion, session state, 30 days of history
 - [x] Dashboard: live, password-protected, works on a big monitor or a phone
-- [ ] Subagents: show when a session has subagents running, and what each one is doing. Next up. The layout is mocked up already: add `?mock=subagents` to the URL to see it with fake data
+- [x] Subagents: what each one is doing, under the session that started it
 - [ ] Linux heartbeat (systemd timer)
 - [ ] Windows
 
