@@ -33,7 +33,8 @@ Hooks report most things directly. The rest has to be guessed, and the dashboard
 | Working | You sent a prompt, or a tool started or finished |
 | Needs approval | A permission request |
 | Needs input | Claude is asking you something |
-| Idle | Claude finished responding |
+| Active | Claude just finished and it's your turn. Lasts 5 minutes (`DEVWATCH_ACTIVE_MINUTES`) |
+| Idle | Finished a while ago, or a new session with no prompt yet |
 | Error | The turn failed (rate limit, API error) |
 | Ended | The session closed. It leaves the board, and its project moves to the Recent row |
 | Machine offline (guessed) | The machine's heartbeat stopped, e.g. the laptop lid is closed |
@@ -41,7 +42,7 @@ Hooks report most things directly. The rest has to be guessed, and the dashboard
 
 Sessions that have been quiet for 12 hours drop off the board too, since a terminal closed without exiting never says it ended.
 
-Each project is a tile, colored by its most urgent session: amber needs you, red is an error, blue is working. Anything that needs you also gets a slim strip across the top. There's a List layout too (switch in the header, or `?layout=list` in the URL).
+Each project is a tile, colored by its most urgent session: amber needs you, red is an error, green is working, blue is active. Anything that needs you also gets a slim strip across the top. There's a List layout too, and an S/M/L size switch: L fits two tiles per row, S and M fit more. Both are in the header and remembered per browser, or set them in the URL (`?layout=list`, `?size=m`).
 
 There's no progress bar, because Claude Code doesn't report progress. The best it can honestly say is "working since 14:02, last ran `npm test`".
 
