@@ -14,8 +14,8 @@ export function Feed({ events, machines }: { events: FeedEvent[]; machines: Map<
           {events.map((e) => {
             const { badge, tone, text, code } = describe(e);
             return (
-              <li key={e.event_id} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 text-base leading-snug lg:grid-cols-[7.5rem_minmax(0,1fr)] lg:gap-x-4 lg:text-lg">
-                <time className="tabular text-faint" dateTime={e.occurred_at}>
+              <li key={e.event_id} className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] gap-x-3 text-base leading-snug lg:grid-cols-[minmax(7.5rem,auto)_minmax(0,1fr)] lg:gap-x-4 lg:text-lg">
+                <time className="tabular whitespace-nowrap text-faint" dateTime={e.occurred_at}>
                   {clockTime(e.occurred_at, true)}
                 </time>
                 <div className="min-w-0">

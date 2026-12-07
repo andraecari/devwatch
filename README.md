@@ -46,7 +46,7 @@ Sessions that have been quiet for 12 hours drop off the board too, since a termi
 
 An idle session you don't care about, like a Claude Desktop chat you left open, can be hidden with its Hide button. The session itself isn't touched. It comes back on its own the moment it does anything (a prompt, a tool, a question), and the "N hidden" link in the header shows hidden ones so you can unhide them. Otherwise it drops off after 12 hours like any other quiet session.
 
-Each project is a tile, colored by its most urgent session: amber needs you, red is an error, green is working, blue is active. Anything that needs you also gets a slim strip across the top. There's a List layout too, and an S/M/L size switch: L fits two tiles per row, S and M fit more. Both are in the header and remembered per browser, or set them in the URL (`?layout=list`, `?size=m`).
+Each project is a tile, colored by its most urgent session: amber needs you, red is an error, green is working, blue is active. Anything that needs you also gets a slim strip across the top. There's a List layout too, and an S/M/L size switch: L fits two tiles per row, S and M fit more. Next to it, the small and big A make just the text smaller or bigger without changing the layout (on phones too). They sit at the bottom of the side column (phones get the A buttons in the header) and are remembered per browser, or set them in the URL (`?layout=list`, `?size=m`, `?text=1.3`).
 
 There's no progress bar, because Claude Code doesn't report progress. The best it can honestly say is "working since 14:02, last ran `npm test`".
 

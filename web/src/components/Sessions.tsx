@@ -114,7 +114,7 @@ function ProjectHeading({ project, sessions, machines, now }: {
 
   return (
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line pb-2 lg:flex-nowrap lg:gap-x-8">
-      <h2 className="shrink-0 text-2xl font-bold tracking-tight lg:text-[2.1rem]">{project?.name ?? "No project"}</h2>
+      <h2 className="shrink-0 text-2xl font-bold tracking-tight lg:text-[calc(2.1rem*var(--dw-text,1))]">{project?.name ?? "No project"}</h2>
       {shown.map((r) => (
         <span key={`${r.machine_id}${r.worktree_path}`} className="flex min-w-0 flex-wrap items-center gap-2 text-base lg:shrink-0 lg:text-xl">
           <RepoLine repo={r} />

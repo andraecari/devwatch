@@ -57,6 +57,42 @@ function useSize(): [Size, (s: Size) => void] {
   return [size, setSize];
 }
 
+const TEXT_STEPS = [0.85, 1, 1.15, 1.3, 1.5];
+
+/** Text size on its own (the layout stays put), remembered per browser. ?text=1.3 in the URL also works. */
+function useTextSize(): [number, (step: number) => void] {
+  const [text, setText] = useState<number>(() => {
+    const saved = Number(new URLSearchParams(window.location.search).get("text") ?? localStorage.getItem("devwatch.text"));
+    return TEXT_STEPS.includes(saved) ? saved : 1;
+  });
+  useEffect(() => {
+    localStorage.setItem("devwatch.text", String(text));
+    document.documentElement.style.setProperty("--dw-text", String(text));
+  }, [text]);
+  const step = (by: number) => {
+    const i = TEXT_STEPS.indexOf(text) + by;
+    if (i >= 0 && i < TEXT_STEPS.length) setText(TEXT_STEPS[i]);
+  };
+  return [text, step];
+}
+
+/** A smaller and a bigger A. Shown on phones too, where the S/M/L switch isn't. */
+function TextSize({ text, step }: { text: number; step: (by: number) => void }) {
+  const button = "rounded px-2.5 leading-none text-mute hover:text-ink disabled:opacity-35 disabled:hover:text-mute focus-visible:outline-2 focus-visible:outline-active";
+  return (
+    <div role="group" aria-label={`Text size ${Math.round(text * 100)}%`} className="flex items-center gap-1 rounded-md bg-line/60 p-1">
+      <button type="button" aria-label="Smaller text" title="Smaller text" onClick={() => step(-1)}
+        disabled={text === TEXT_STEPS[0]} className={`${button} py-1 text-[0.95rem]`}>
+        A
+      </button>
+      <button type="button" aria-label="Bigger text" title="Bigger text" onClick={() => step(1)}
+        disabled={text === TEXT_STEPS[TEXT_STEPS.length - 1]} className={`${button} py-0.5 text-[1.3rem]`}>
+        A
+      </button>
+    </div>
+  );
+}
+
 /** A small segmented control, like the Tiles/List switch. */
 function Segmented<T extends string>({ label, options, value, onChange, uppercase = false }: {
   label: string;
@@ -85,6 +121,7 @@ function Segmented<T extends string>({ label, options, value, onChange, uppercas
 function Board({ state, connection, now }: { state: State; connection: Connection; now: number }) {
   const [layout, setLayout] = useLayout();
   const [size, setSize] = useSize();
+  const [text, stepText] = useTextSize();
   const [showHidden, setShowHidden] = useState(false);
   const view = useMemo(() => arrange(state, now, showHidden), [state, now, showHidden]);
   const machines = useMemo(() => new Map(state.machines.map((m) => [m.id, m])), [state.machines]);
@@ -117,10 +154,11 @@ function Board({ state, connection, now }: { state: State; connection: Connectio
             )}
           </p>
         </div>
-        <div className="flex items-baseline gap-8">
+        <div className="flex items-center gap-4 lg:gap-8">
           {connection !== "live" && <p className="text-base text-attn lg:text-xl">Connection lost, reconnecting…</p>}
-          <Segmented label="Text size" options={["s", "m", "l"] as const} value={size} onChange={setSize} uppercase />
-          <Segmented label="Layout" options={["tiles", "list"] as const} value={layout} onChange={setLayout} />
+          <div className="lg:hidden">
+            <TextSize text={text} step={stepText} />
+          </div>
           <p className="tabular text-xl lg:text-3xl">{clockTime(new Date(now).toISOString())}</p>
         </div>
       </header>
@@ -138,6 +176,12 @@ function Board({ state, connection, now }: { state: State; connection: Connectio
         <aside className="flex flex-col border-t border-line bg-raised/50 lg:min-h-0 lg:border-t-0 lg:border-l">
           <Feed events={state.events} machines={machines} />
           <Machines machines={state.machines} sessions={state.sessions} now={now} />
+          {/* Display settings: set once, so they live at the bottom of the side column (phones get aA in the header). */}
+          <section aria-label="Display" className="hidden items-center justify-between gap-3 border-t border-line px-8 py-4 lg:flex">
+            <TextSize text={text} step={stepText} />
+            <Segmented label="Board size" options={["s", "m", "l"] as const} value={size} onChange={setSize} uppercase />
+            <Segmented label="Layout" options={["tiles", "list"] as const} value={layout} onChange={setLayout} />
+          </section>
         </aside>
       </div>
     </div>

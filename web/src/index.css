@@ -17,6 +17,14 @@
   --color-idle: #6e7783;
   --color-ok: #6cc59a;
 
+  /* Text sizes follow the aA control (--dw-text) on top of the S/M/L scale; spacing doesn't. */
+  --text-sm: calc(0.875rem * var(--dw-text, 1));
+  --text-base: calc(1rem * var(--dw-text, 1));
+  --text-lg: calc(1.125rem * var(--dw-text, 1));
+  --text-xl: calc(1.25rem * var(--dw-text, 1));
+  --text-2xl: calc(1.5rem * var(--dw-text, 1));
+  --text-3xl: calc(1.875rem * var(--dw-text, 1));
+
   --font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
 
@@ -30,7 +38,8 @@
 /* Everything is sized in rem. On large screens rem follows the window width
    (about 140rem across, which fits two project tiles per row), so the board
    looks the same on a laptop, a 1080p monitor or a 4K TV. The S/M/L control
-   scales it via --dw-scale. Phones use the stacked layout at a fixed size. */
+   scales it via --dw-scale, and the aA control scales just the text via --dw-text.
+   Phones use the stacked layout at a fixed size. */
 html {
   font-size: 14px;
   background: var(--color-bg);

@@ -59,7 +59,7 @@ function Tile({ project, sessions, machines, now }: {
     <section className={`overflow-hidden rounded-lg bg-raised ${quiet ? "opacity-60" : ""}`}>
       <div aria-hidden className={`h-1.5 ${bar}`} />
       <div className="px-6 pt-4 pb-5">
-        <h2 className={`truncate text-[1.9rem] font-bold tracking-tight ${TITLE[bar] ?? "text-ink"}`}>
+        <h2 className={`truncate text-[calc(1.9rem*var(--dw-text,1))] font-bold tracking-tight ${TITLE[bar] ?? "text-ink"}`}>
           {project?.name ?? "No project"}
         </h2>
         {repos.length > 0 && (
@@ -92,7 +92,7 @@ function TileSession({ session: s, machine, now }: { session: Session; machine?:
   const code = a?.description ? a.summary : undefined;
   return (
     <li className={`text-xl ${s.hidden ? "opacity-50" : ""}`}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <StatusLabel session={s} />
         <span className="flex items-center gap-3 text-lg text-mute">
           <Badge tone={machine?.online === false ? "idle" : "neutral"}>{machine?.name ?? s.machine_id}</Badge>
