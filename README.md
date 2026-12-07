@@ -2,11 +2,9 @@
 
 A live dashboard for your Claude Code sessions. It shows which sessions are running and on which machine, what Claude is working on, which ones are waiting on you, and the git state of each repo. It's read-only. It just watches.
 
-![DevWatch on a 1080p monitor](assets/dashboard.png)
+![DevWatch dashboard](assets/dashboard.png)
 
 I built it because I use Claude Code on a few machines, usually with more than one session going, and I wanted a spare monitor on my workbench to show what all of them are doing without checking each terminal. But it doesn't need any of that. You can run the server on the same laptop you code on and keep the dashboard open on your phone.
-
-<img src="assets/phone.png" alt="DevWatch on a phone" width="300">
 
 It's early but it works. See [Status](#status).
 
