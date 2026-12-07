@@ -1,0 +1,7 @@
+# Test fixtures contain fake secrets on purpose (they check that redaction works).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake secrets used by the redaction tests"
+paths = ['''schema/fixtures/''', '''collector/tests/test_redact\.py''']

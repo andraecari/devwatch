@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://devwatch.local/schema/event.v1.json",
+  "title": "DevWatch event v1",
+  "type": "object",
+  "required": ["schema_version", "event_id", "occurred_at", "type", "provider", "machine_id"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "event_id": { "type": "string", "format": "uuid" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "type": {
+      "enum": [
+        "session.started",
+        "session.ended",
+        "prompt.submitted",
+        "tool.started",
+        "tool.finished",
+        "tool.failed",
+        "attention.approval_needed",
+        "attention.input_needed",
+        "turn.completed",
+        "turn.failed",
+        "git.snapshot",
+        "machine.heartbeat"
+      ]
+    },
+    "provider": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "machine_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "session": {
+      "type": "object",
+      "required": ["provider_session_id"],
+      "additionalProperties": false,
+      "properties": {
+        "provider_session_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cwd": { "type": ["string", "null"], "maxLength": 1024 },
+        "agent_id": { "type": ["string", "null"], "maxLength": 128 }
+      }
+    },
+    "project": {
+      "type": "object",
+      "required": ["key", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "worktree_path": { "type": ["string", "null"], "maxLength": 1024 }
+      }
+    },
+    "data": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "pattern": "^(session|prompt|tool|attention|turn)\\." } } },
+      "then": { "required": ["session"] }
+    }
+  ]
+}

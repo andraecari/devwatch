@@ -1,0 +1,11 @@
+{
+  "session_id": "11111111-2222-3333-4444-555555555555",
+  "transcript_path": "/home/dev/.claude/projects/LEAK-transcript/1111.jsonl",
+  "cwd": "/home/dev/projects/demo",
+  "scratchpad_dir": "/tmp/claude-1000/LEAK-scratch",
+  "prompt_id": "9bb3c1f7-a646-41a9-be44-b39c005ce016",
+  "permission_mode": "default",
+  "hook_event_name": "Notification",
+  "notification_type": "auth_success",
+  "message": "LEAK-auth"
+}
