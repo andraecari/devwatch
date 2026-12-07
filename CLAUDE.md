@@ -27,6 +27,7 @@ dashboard shows them live. `README.md` covers how it works and what's built so f
 ## Next and not yet
 
 Next: subagent monitoring (events already carry `session.agent_id`; hooks also have SubagentStart/Stop).
+The dashboard side is mocked in `web/src/mockSubagents.ts` (`?mock=subagents`); replace it with real server data.
 Not yet: other providers, remote control, orchestration, OpenTelemetry. Keep the `provider` field,
 but don't build those.
 

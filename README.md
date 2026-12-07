@@ -35,11 +35,13 @@ Hooks report most things directly. The rest has to be guessed, and the dashboard
 | Needs input | Claude is asking you something |
 | Idle | Claude finished responding |
 | Error | The turn failed (rate limit, API error) |
-| Ended | The session closed |
+| Ended | The session closed. It leaves the board, and its project moves to the Recent row |
 | Machine offline (guessed) | The machine's heartbeat stopped, e.g. the laptop lid is closed |
 | No updates (guessed) | Working, then silence for 15 minutes. Usually an Esc interrupt (which doesn't seem to send anything) or a killed terminal |
 
-Sessions that have been quiet for 12 hours drop off the board, since a terminal closed without exiting never says it ended.
+Sessions that have been quiet for 12 hours drop off the board too, since a terminal closed without exiting never says it ended.
+
+Each project is a tile, colored by its most urgent session: amber needs you, red is an error, blue is working. Anything that needs you also gets a slim strip across the top. There's a List layout too (switch in the header, or `?layout=list` in the URL).
 
 There's no progress bar, because Claude Code doesn't report progress. The best it can honestly say is "working since 14:02, last ran `npm test`".
 
@@ -107,7 +109,7 @@ Open the server's address in any browser and log in with `DEVWATCH_DASHBOARD_PAS
 
 - **On a phone at home:** use the server machine's local IP, like `http://192.168.1.20:8420` (`ipconfig getifaddr en0` on a Mac). Phone and server need to be on the same Wi-Fi. "Add to Home Screen" makes it open like an app.
 - **On a phone anywhere:** put both on [Tailscale](https://tailscale.com) and use the server's Tailscale name. That's what I do.
-- **On a dedicated monitor:** open it fullscreen. The layout scales with the screen width, so it reads the same at 1080p or 4K.
+- **On a dedicated monitor:** open it fullscreen at 100% zoom. Text size follows the window width, so it looks the same on a laptop, a 1080p monitor or a 4K TV.
 
 Don't expose it straight to the internet. It's meant for a home network or a tailnet. If you do put it behind a reverse proxy, use HTTPS; the login cookie switches to secure automatically.
 
@@ -155,7 +157,7 @@ Working on macOS, with the server anywhere Docker runs:
 - [x] Collector: hooks, secret masking, git status, local queue, heartbeat
 - [x] Server: machine registration, event ingestion, session state, 30 days of history
 - [x] Dashboard: live, password-protected, works on a big monitor or a phone
-- [ ] Subagents: show when a session has subagents running, and what each one is doing. Next up
+- [ ] Subagents: show when a session has subagents running, and what each one is doing. Next up. The layout is mocked up already: add `?mock=subagents` to the URL to see it with fake data
 - [ ] Linux heartbeat (systemd timer)
 - [ ] Windows
 
