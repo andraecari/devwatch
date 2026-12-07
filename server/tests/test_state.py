@@ -180,3 +180,104 @@ def test_prune_drops_forgotten_projects(api, tmp_path):
     prune(db, datetime.now(timezone.utc))
     assert [r[0] for r in db.execute("SELECT key FROM projects")] == ["github.com/me/demo"]
     assert db.execute("SELECT count(*) FROM repo_states").fetchone()[0] == 0
+
+
+def sub_ev(type_, t, sid="s1", **data):
+    """subagent.started/finished as Claude Code really sends them: the id in session.agent_id too."""
+    e = ev(type_, t, sid=sid, **data)
+    e["session"]["agent_id"] = data.get("agent_id")
+    return e
+
+
+def agent_ev(type_, t, agent_id="a1", sid="s1", **data):
+    e = ev(type_, t, sid=sid, **data)
+    e["session"]["agent_id"] = agent_id
+    return e
+
+
+def test_background_subagent_lifecycle(api):
+    api.send(ev("prompt.submitted", 0, title="Build it"),
+             ev("tool.started", 1, tool="Agent", tool_use_id="tu1", summary="List server modules", agent_type="Explore"),
+             sub_ev("subagent.started", 2, agent_id="a1", agent_type="Explore"),
+             ev("tool.finished", 3, tool="Agent", tool_use_id="tu1", agent_id="a1", background=True),
+             ev("turn.completed", 4))
+    api.send(agent_ev("tool.started", 5, tool="Read", summary="server/app/main.py"))
+    s = api.session()
+    assert s["status"] == "active"  # the main turn is over; the helper keeps going
+    assert s["activity"] == {"tool": "Agent", "summary": "List server modules"}  # not overwritten by the helper
+    [a] = s["subagents"]
+    assert (a["agent_id"], a["agent_type"], a["label"], a["status"]) == ("a1", "Explore", "List server modules", "running")
+    assert a["activity"] == {"tool": "Read", "summary": "server/app/main.py"}
+
+    api.send(sub_ev("subagent.finished", 9, agent_id="a1", agent_type="Explore"))
+    [a] = api.session()["subagents"]
+    assert a["status"] == "done"
+
+
+def test_foreground_subagent_done_when_agent_call_returns(api):
+    api.send(ev("tool.started", 1, tool="Agent", tool_use_id="tu1", summary="Run the tests", agent_type="general-purpose"),
+             sub_ev("subagent.started", 2, agent_id="a1", agent_type="general-purpose"),
+             agent_ev("tool.started", 3, tool="Bash", summary="pytest"))
+    assert api.session()["subagents"][0]["status"] == "running"
+    assert api.session()["status"] == "working"
+    api.send(ev("tool.finished", 9, tool="Agent", tool_use_id="tu1", agent_id="a1"))
+    [a] = api.session()["subagents"]
+    assert (a["label"], a["status"]) == ("Run the tests", "done")
+
+
+def test_parallel_subagents_matched_by_type_then_confirmed(api):
+    api.send(ev("tool.started", 1, tool="Agent", tool_use_id="tu1", summary="Explore hooks", agent_type="Explore"),
+             ev("tool.started", 1, tool="Agent", tool_use_id="tu2", summary="Run tests", agent_type="general-purpose"),
+             # they start in the opposite order
+             sub_ev("subagent.started", 2, agent_id="b", agent_type="general-purpose"),
+             sub_ev("subagent.started", 2, agent_id="a", agent_type="Explore"))
+    labels = {a["agent_id"]: a["label"] for a in api.session()["subagents"]}
+    assert labels == {"a": "Explore hooks", "b": "Run tests"}
+
+
+def test_subagent_events_before_launch_are_merged(api):
+    # out of order: the helper's own events land before the Agent call that started it
+    api.send(agent_ev("tool.started", 3, agent_id="a1", tool="Grep"))
+    api.send(ev("tool.started", 1, tool="Agent", tool_use_id="tu1", summary="Find the parser"),
+             ev("tool.finished", 4, tool="Agent", tool_use_id="tu1", agent_id="a1", background=True))
+    [a] = api.session()["subagents"]
+    assert (a["agent_id"], a["label"], a["status"]) == ("a1", "Find the parser", "running")
+
+
+def test_finished_subagents_clear_when_a_new_one_starts(api):
+    api.send(ev("tool.started", 1, tool="Agent", tool_use_id="tu1", summary="First", agent_type="Explore"),
+             ev("tool.started", 1, tool="Agent", tool_use_id="tu2", summary="Sibling", agent_type="Explore"),
+             sub_ev("subagent.started", 2, agent_id="a1", agent_type="Explore"),
+             sub_ev("subagent.started", 2, agent_id="a2", agent_type="Explore"),
+             sub_ev("subagent.finished", 5, agent_id="a1", agent_type="Explore"))
+    # same batch: the finished one stays while its sibling runs
+    assert {a["label"]: a["status"] for a in api.session()["subagents"]} == {"First": "done", "Sibling": "running"}
+    api.send(ev("tool.started", 9, tool="Agent", tool_use_id="tu3", summary="Next job", agent_type="test-runner"),
+             sub_ev("subagent.started", 10, agent_id="a3", agent_type="test-runner"))
+    assert {a["label"]: a["status"] for a in api.session()["subagents"]} == {"Sibling": "running", "Next job": "running"}
+
+
+def test_finished_subagents_expire_after_5_minutes(api):
+    api.send(sub_ev("subagent.started", -8 * 60, agent_id="old"), sub_ev("subagent.finished", -6 * 60, agent_id="old"))
+    assert api.session()["subagents"] == []
+
+
+def test_failed_launch_leaves_no_subagent(api):
+    api.send(ev("tool.started", 1, tool="Agent", tool_use_id="tu1", summary="Run tests", agent_type="test-runner"),
+             ev("tool.failed", 2, tool="Agent", tool_use_id="tu1"))
+    assert api.session()["subagents"] == []
+
+
+def test_permission_request_inside_subagent_needs_you(api):
+    api.send(ev("tool.started", 1, tool="Agent", tool_use_id="tu1", summary="Clean up"),
+             sub_ev("subagent.started", 2, agent_id="a1"),
+             agent_ev("attention.approval_needed", 3, kind="permission_request", tool="Bash", summary="rm -rf build"))
+    assert api.session()["status"] == "awaiting_approval"
+
+
+def test_feed_marks_subagent_events(api):
+    api.send(ev("tool.started", 1, tool="Agent", tool_use_id="tu1", summary="Look around", agent_type="Explore"),
+             sub_ev("subagent.started", 2, agent_id="a1", agent_type="Explore"),
+             agent_ev("tool.started", 3, tool="Read", summary="README.md"))
+    top = api.state()["events"][0]
+    assert (top["agent_id"], top["agent_type"], top["agent_label"]) == ("a1", "Explore", "Look around")

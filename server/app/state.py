@@ -15,6 +15,7 @@ import sqlite3
 from .models import Event, iso
 
 ATTENTION_KINDS_IGNORED = {"idle_prompt"}  # "waiting for your input" after a finished turn = idle
+AGENT_TOOLS = {"Agent", "Task"}
 
 
 def _json(value) -> str | None:
@@ -86,11 +87,14 @@ def apply(conn: sqlite3.Connection, event: Event, received_at: str) -> bool:
                  _json(event.data), occurred),
             )
 
+        if session_id is not None:
+            _apply_subagent(conn, event, session_id, occurred)
+
         conn.execute(
             "INSERT INTO events (event_id, type, machine_id, session_id, project_id, occurred_at,"
-            " received_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            " received_at, data, agent_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (str(event.event_id), event.type, event.machine_id, session_id, project_id, occurred,
-             received_at, _json(event.data)),
+             received_at, _json(event.data), event.session.agent_id if event.session else None),
         )
         conn.execute("COMMIT")
         return True
@@ -113,7 +117,10 @@ def _upsert_project(conn, event: Event, occurred: str) -> int:
 
 def _upsert_session(conn, event: Event, occurred: str, project_id: int | None) -> int:
     s = event.session
-    change = transition(event)
+    # Events from inside a subagent update the subagent, not the main session's status or activity.
+    # The exception is a request for your attention: that needs you whoever asked.
+    inside = bool(s.agent_id)
+    change = transition(event) if not inside or event.type.startswith("attention.") else None
     row = conn.execute(
         "SELECT id, status_at, activity_at FROM sessions WHERE provider = ? AND provider_session_id = ?",
         (event.provider, s.provider_session_id),
@@ -150,7 +157,7 @@ def _upsert_session(conn, event: Event, occurred: str, project_id: int | None) -
             (title, model, session_id),
         )
 
-    if event.type == "tool.started" and (activity_at is None or occurred >= activity_at):
+    if event.type == "tool.started" and not inside and (activity_at is None or occurred >= activity_at):
         activity = _pick(event.data, "tool", "summary", "description")
         conn.execute(
             "UPDATE sessions SET activity = ?, activity_at = ? WHERE id = ?",
@@ -166,3 +173,105 @@ def _upsert_session(conn, event: Event, occurred: str, project_id: int | None) -
              change.get("end_reason") if ended else None, session_id),
         )
     return session_id
+
+
+# --- subagents ---
+
+def _apply_subagent(conn, event: Event, session_id: int, occurred: str) -> None:
+    d = event.data
+    agent_id = event.session.agent_id
+
+    # Start and stop come with the subagent's own id in session.agent_id too, so handle them first.
+    if event.type == "subagent.started" and (d.get("agent_id") or agent_id):
+        row = _agent_row(conn, session_id, d.get("agent_id") or agent_id, occurred, d.get("agent_type"))
+        conn.execute("UPDATE subagents SET agent_type = coalesce(agent_type, ?),"
+                     " status = CASE status WHEN 'done' THEN 'done' ELSE 'running' END WHERE id = ?",
+                     (d.get("agent_type"), row))
+        return
+    if event.type == "subagent.finished" and (d.get("agent_id") or agent_id):
+        row = _agent_row(conn, session_id, d.get("agent_id") or agent_id, occurred, d.get("agent_type"))
+        _finish(conn, row, occurred)
+        return
+
+    if agent_id:  # anything a subagent does keeps it alive and shows as its activity
+        row = _agent_row(conn, session_id, agent_id, occurred)
+        conn.execute("UPDATE subagents SET last_event_at = max(last_event_at, ?) WHERE id = ?", (occurred, row))
+        if event.type == "tool.started":
+            conn.execute(
+                "UPDATE subagents SET activity = ?, activity_at = ? WHERE id = ?"
+                " AND (activity_at IS NULL OR activity_at <= ?)",
+                (_json(_pick(d, "tool", "summary", "description")), occurred, row, occurred),
+            )
+        return
+
+    tool = d.get("tool")
+    if event.type == "tool.started" and tool in AGENT_TOOLS:
+        conn.execute(
+            "INSERT INTO subagents (session_id, agent_type, label, tool_use_id, status, started_at, last_event_at)"
+            " VALUES (?, ?, ?, ?, 'launching', ?, ?)",
+            (session_id, d.get("agent_type"), d.get("summary"), d.get("tool_use_id"), occurred, occurred),
+        )
+    elif event.type in ("tool.finished", "tool.failed") and tool in AGENT_TOOLS:
+        launch = conn.execute("SELECT id FROM subagents WHERE session_id = ? AND tool_use_id = ?",
+                              (session_id, d.get("tool_use_id"))).fetchone()
+        row = launch[0] if launch else None
+        if d.get("agent_id"):  # the definite link between this Agent call and the subagent
+            row = _link(conn, session_id, d["agent_id"], row, occurred)
+        elif row is not None and event.type == "tool.failed":
+            # The Agent call failed before any subagent started (e.g. unknown agent type): it never existed.
+            gone = conn.execute("DELETE FROM subagents WHERE id = ? AND agent_id IS NULL", (row,)).rowcount
+            if gone:
+                return
+        if row is not None and (event.type == "tool.failed" or not d.get("background")):
+            _finish(conn, row, occurred)  # a foreground subagent is done when its Agent call returns
+
+
+def _agent_row(conn, session_id: int, agent_id: str, occurred: str, agent_type: str | None = None) -> int:
+    """The subagent's row, claiming the oldest unmatched launch if this is the first we hear of it."""
+    found = conn.execute("SELECT id FROM subagents WHERE session_id = ? AND agent_id = ?",
+                         (session_id, agent_id)).fetchone()
+    if found:
+        return found[0]
+    launch = conn.execute(
+        "SELECT id FROM subagents WHERE session_id = ? AND agent_id IS NULL AND status = 'launching'"
+        " ORDER BY (agent_type IS ?) DESC, started_at LIMIT 1",
+        (session_id, agent_type),
+    ).fetchone()
+    if launch:
+        conn.execute("UPDATE subagents SET agent_id = ?, status = 'running' WHERE id = ?", (agent_id, launch[0]))
+        return launch[0]
+    return conn.execute(
+        "INSERT INTO subagents (session_id, agent_id, agent_type, status, started_at, last_event_at)"
+        " VALUES (?, ?, ?, 'running', ?, ?) RETURNING id",
+        (session_id, agent_id, agent_type, occurred, occurred),
+    ).fetchone()[0]
+
+
+def _link(conn, session_id: int, agent_id: str, launch_row: int | None, occurred: str) -> int:
+    """Join a launch (label, tool_use_id) with the subagent's own row when both exist."""
+    found = conn.execute("SELECT id FROM subagents WHERE session_id = ? AND agent_id = ?",
+                         (session_id, agent_id)).fetchone()
+    if launch_row is None:
+        return found[0] if found else _agent_row(conn, session_id, agent_id, occurred)
+    if found is None:
+        conn.execute("UPDATE subagents SET agent_id = ?, status = CASE status WHEN 'launching' THEN 'running'"
+                     " ELSE status END WHERE id = ?", (agent_id, launch_row))
+        return launch_row
+    if found[0] == launch_row:
+        return launch_row
+    # The subagent reported in before the launch was matched (or matched the wrong launch): merge.
+    keep = found[0]
+    conn.execute(
+        "UPDATE subagents SET label = coalesce((SELECT label FROM subagents WHERE id = ?), label),"
+        " tool_use_id = (SELECT tool_use_id FROM subagents WHERE id = ?),"
+        " agent_type = coalesce(agent_type, (SELECT agent_type FROM subagents WHERE id = ?)),"
+        " started_at = min(started_at, (SELECT started_at FROM subagents WHERE id = ?)) WHERE id = ?",
+        (launch_row, launch_row, launch_row, launch_row, keep),
+    )
+    conn.execute("DELETE FROM subagents WHERE id = ?", (launch_row,))
+    return keep
+
+
+def _finish(conn, row: int, occurred: str) -> None:
+    conn.execute("UPDATE subagents SET status = 'done', ended_at = coalesce(ended_at, ?),"
+                 " last_event_at = max(last_event_at, ?) WHERE id = ?", (occurred, occurred, row))

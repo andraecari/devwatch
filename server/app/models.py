@@ -19,10 +19,12 @@ EventType = Literal[
     "attention.input_needed",
     "turn.completed",
     "turn.failed",
+    "subagent.started",
+    "subagent.finished",
     "git.snapshot",
     "machine.heartbeat",
 ]
-SESSION_TYPES = ("session.", "prompt.", "tool.", "attention.", "turn.")
+SESSION_TYPES = ("session.", "prompt.", "tool.", "attention.", "turn.", "subagent.")
 
 
 class Strict(BaseModel):
