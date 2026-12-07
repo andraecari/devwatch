@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Badge } from "./components/Badge";
 import { Feed } from "./components/Feed";
 import { Login } from "./components/Login";
@@ -93,13 +93,34 @@ function TextSize({ text, step }: { text: number; step: (by: number) => void }) 
   );
 }
 
+const icon = "block size-[1.15em]";
+const LAYOUT_ICONS: Record<Layout, ReactNode> = {
+  tiles: (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden className={icon}>
+      <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.2" />
+      <rect x="9" y="1.5" width="5.5" height="5.5" rx="1.2" />
+      <rect x="1.5" y="9" width="5.5" height="5.5" rx="1.2" />
+      <rect x="9" y="9" width="5.5" height="5.5" rx="1.2" />
+    </svg>
+  ),
+  list: (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden className={icon}>
+      <rect x="1.5" y="2" width="13" height="2.5" rx="1" />
+      <rect x="1.5" y="6.75" width="13" height="2.5" rx="1" />
+      <rect x="1.5" y="11.5" width="13" height="2.5" rx="1" />
+    </svg>
+  ),
+};
+
 /** A small segmented control, like the Tiles/List switch. */
-function Segmented<T extends string>({ label, options, value, onChange, uppercase = false }: {
+function Segmented<T extends string>({ label, options, value, onChange, uppercase = false, icons }: {
   label: string;
   options: readonly T[];
   value: T;
   onChange: (v: T) => void;
   uppercase?: boolean;
+  /** Show an icon instead of the option's name (the name becomes its label and tooltip). */
+  icons?: Record<T, ReactNode>;
 }) {
   return (
     <div role="group" aria-label={label} className="hidden gap-1 rounded-md bg-line/60 p-1 text-base lg:flex">
@@ -109,9 +130,11 @@ function Segmented<T extends string>({ label, options, value, onChange, uppercas
           type="button"
           aria-pressed={value === o}
           onClick={() => onChange(o)}
+          aria-label={icons ? o : undefined}
+          title={icons ? o.charAt(0).toUpperCase() + o.slice(1) : undefined}
           className={`rounded px-3 py-0.5 focus-visible:outline-2 focus-visible:outline-active ${uppercase ? "uppercase" : "capitalize"} ${value === o ? "bg-bg text-ink" : "text-mute hover:text-ink"}`}
         >
-          {o}
+          {icons ? icons[o] : o}
         </button>
       ))}
     </div>
@@ -184,7 +207,7 @@ function Board({ state, connection, now }: { state: State; connection: Connectio
           <section aria-label="Display" className="hidden items-center justify-between gap-3 border-t border-line px-8 py-4 lg:flex">
             <TextSize text={text} step={stepText} />
             <Segmented label="Board size" options={["s", "m", "l"] as const} value={size} onChange={setSize} uppercase />
-            <Segmented label="Layout" options={["tiles", "list"] as const} value={layout} onChange={setLayout} />
+            <Segmented label="Layout" options={["tiles", "list"] as const} value={layout} onChange={setLayout} icons={LAYOUT_ICONS} />
           </section>
         </aside>
       </div>
