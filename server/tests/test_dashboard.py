@@ -31,10 +31,18 @@ def test_login_and_logout(client):
     r = client.post("/api/v1/login", json={"password": "hunter2"})
     assert r.status_code == 200
     assert "httponly" in r.headers["set-cookie"].lower()
+    assert "secure" not in r.headers["set-cookie"].lower()  # plain http on a home network
     assert client.get("/api/v1/state").status_code == 200
     assert client.get("/api/v1/session").json()["logged_in"] is True
     client.post("/api/v1/logout")
     assert client.get("/api/v1/state").status_code == 401
+
+
+def test_cookie_is_secure_over_https(tmp_path):
+    app = create_app(db_path=str(tmp_path / "t.db"), enroll_token="e", dashboard_password="pw")
+    with TestClient(app, base_url="https://devwatch.example") as c:
+        r = c.post("/api/v1/login", json={"password": "pw"})
+        assert "secure" in r.headers["set-cookie"].lower()
 
 
 def test_collector_endpoints_unaffected(client):

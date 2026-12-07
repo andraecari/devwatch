@@ -24,6 +24,6 @@ COPY server/app app
 COPY --from=web /web/dist static
 RUN useradd --uid 1000 --create-home devwatch && mkdir /data && chown devwatch /data
 USER devwatch
-ENV DEVWATCH_DB=/data/devwatch.db DEVWATCH_STATIC=/srv/static
+ENV DEVWATCH_DB=/data/devwatch.db DEVWATCH_STATIC=/srv/static FORWARDED_ALLOW_IPS=*
 EXPOSE 8000
 CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

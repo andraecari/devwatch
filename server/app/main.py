@@ -77,13 +77,14 @@ def create_app(db_path: str | None = None, enroll_token: str | None = None,
         return {"password_required": bool(password), "logged_in": logged_in(request)}
 
     @app.post("/api/v1/login")
-    async def login(body: Login, response: Response):
+    async def login(body: Login, request: Request, response: Response):
         if not password:
             return {"ok": True}
         if not auth.same(body.password, password):
             await asyncio.sleep(1)  # slow down guessing
             raise HTTPException(401, "Wrong password")
-        response.set_cookie(COOKIE, session_value, max_age=COOKIE_MAX_AGE, httponly=True, samesite="lax")
+        response.set_cookie(COOKIE, session_value, max_age=COOKIE_MAX_AGE, httponly=True, samesite="lax",
+                            secure=request.url.scheme == "https")
         return {"ok": True}
 
     @app.post("/api/v1/logout")

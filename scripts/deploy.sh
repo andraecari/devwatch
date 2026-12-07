@@ -1,7 +1,7 @@
 #!/bin/sh
-# Copy the server and dashboard to the homelab and rebuild the container.
-# The first run creates .env there with a random enroll token and dashboard password.
-# data/ and .env are never overwritten.
+# Run the server on another machine over SSH: copies the server and dashboard there and
+# rebuilds the container. The first run creates .env there (see init-env.sh).
+# data/ and .env on that machine are never overwritten.
 set -eu
 cd "$(dirname "$0")/.."
 # Personal settings live in .deploy.env (git-ignored), e.g. DEVWATCH_HOST=me@homelab
@@ -14,8 +14,5 @@ rsync -az --delete \
   --exclude collector --exclude tools --exclude schema \
   ./ "$HOST:$DIR/"
 
-ssh "$HOST" "cd $DIR && mkdir -p data && \
-  ([ -f .env ] || (cp .env.example .env && chmod 600 .env && \
-    sed -i \"s/^DEVWATCH_ENROLL_TOKEN=\$/DEVWATCH_ENROLL_TOKEN=\$(openssl rand -hex 24)/; s/^DEVWATCH_DASHBOARD_PASSWORD=\$/DEVWATCH_DASHBOARD_PASSWORD=\$(openssl rand -hex 3)-\$(openssl rand -hex 3)-\$(openssl rand -hex 3)/\" .env)) && \
-  docker compose up -d --build && \
+ssh "$HOST" "cd $DIR && sh scripts/init-env.sh && docker compose up -d --build && \
   for i in \$(seq 20); do curl -fsS http://127.0.0.1:8420/api/v1/health 2>/dev/null && echo && exit 0; sleep 1; done; echo \"server did not come up\" >&2; exit 1"
