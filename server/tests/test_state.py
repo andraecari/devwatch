@@ -108,6 +108,15 @@ def test_projects_shared_across_machines(api):
     assert {s["machine_id"] for s in st["sessions"]} == {"m_mac000001", "m_pc0000001"}
 
 
+def test_session_follows_project_key_change(api):
+    # e.g. the repo gets its first commit or a remote, so the collector's project key changes
+    api.send(ev("prompt.submitted", 1, project="path:m_mac000001:/x/demo"))
+    api.send(ev("tool.started", 2, project="github.com/me/demo", tool="Read"))
+    st = api.state()
+    [s] = st["sessions"]
+    assert next(p for p in st["projects"] if p["id"] == s["project_id"])["key"] == "github.com/me/demo"
+
+
 def test_git_snapshot_keeps_newest(api):
     api.send(ev("git.snapshot", 10, branch="feature", changed_files=3))
     api.send(ev("git.snapshot", 5, branch="main", changed_files=0))  # older, arrives late
@@ -150,3 +159,12 @@ def test_prune_drops_old_events_and_sessions(api, tmp_path):
     prune(db, datetime.now(timezone.utc))
     assert db.execute("SELECT provider_session_id FROM sessions").fetchall() == [("new",)]
     assert db.execute("SELECT count(*) FROM events").fetchone()[0] == 1
+
+
+def test_prune_drops_forgotten_projects(api, tmp_path):
+    api.send(ev("git.snapshot", -40 * 86400, project="path:old", branch="main"), ev("turn.completed", 1))
+    db = sqlite3.connect(tmp_path / "test.db")
+    db.isolation_level = None
+    prune(db, datetime.now(timezone.utc))
+    assert [r[0] for r in db.execute("SELECT key FROM projects")] == ["github.com/me/demo"]
+    assert db.execute("SELECT count(*) FROM repo_states").fetchone()[0] == 0

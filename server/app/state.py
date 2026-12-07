@@ -134,9 +134,10 @@ def _upsert_session(conn, event: Event, occurred: str, project_id: int | None) -
     else:
         session_id, status_at, activity_at = row["id"], row["status_at"], row["activity_at"]
 
+    # A project's key can change mid-session (first commit, remote added), so follow the latest.
     conn.execute(
         "UPDATE sessions SET last_event_at = max(last_event_at, ?), started_at = min(started_at, ?),"
-        " project_id = coalesce(project_id, ?), cwd = coalesce(?, cwd) WHERE id = ?",
+        " project_id = coalesce(?, project_id), cwd = coalesce(?, cwd) WHERE id = ?",
         (occurred, occurred, project_id, s.cwd, session_id),
     )
 

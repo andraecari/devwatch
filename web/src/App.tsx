@@ -10,6 +10,7 @@ import type { Project, Session, State } from "./types";
 
 const SHOW_ENDED_FOR_MS = 2 * 3600_000;
 const QUIET_PROJECTS = 8;
+const QUIET_PROJECTS_WITHIN_MS = 7 * 24 * 3600_000;
 
 export default function App() {
   const { state, connection, clockOffset, reconnect } = useLiveState();
@@ -77,7 +78,9 @@ function arrange(state: State, now: number) {
   }));
 
   const shown = new Set(groups.map((g) => g.project?.id));
-  const quietProjects: Project[] = state.projects.filter((p) => !shown.has(p.id)).slice(0, QUIET_PROJECTS);
+  const quietProjects: Project[] = state.projects
+    .filter((p) => !shown.has(p.id) && now - Date.parse(p.last_activity_at) < QUIET_PROJECTS_WITHIN_MS)
+    .slice(0, QUIET_PROJECTS);
 
   const count = (pred: (s: Session) => boolean) => visible.filter(pred).length;
   const working = count((s) => s.status === "working");

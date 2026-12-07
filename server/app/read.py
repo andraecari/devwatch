@@ -70,7 +70,7 @@ def read_state(conn: sqlite3.Connection, now: datetime, stale_after: timedelta) 
 
 
 def prune(conn: sqlite3.Connection, now: datetime) -> None:
-    """Drop events and sessions older than KEEP_FOR. Projects, machines and repo state stay."""
+    """Drop events, sessions and projects untouched for KEEP_FOR. Machines stay."""
     cutoff = iso(now - KEEP_FOR)
     conn.execute("BEGIN IMMEDIATE")
     try:
@@ -78,6 +78,10 @@ def prune(conn: sqlite3.Connection, now: datetime) -> None:
         conn.execute("DELETE FROM events WHERE session_id IN (SELECT id FROM sessions WHERE last_event_at < ?)",
                      (cutoff,))
         conn.execute("DELETE FROM sessions WHERE last_event_at < ?", (cutoff,))
+        stale = "SELECT id FROM projects WHERE last_activity_at < ? AND id NOT IN (SELECT project_id FROM sessions WHERE project_id IS NOT NULL)"
+        conn.execute(f"DELETE FROM events WHERE project_id IN ({stale})", (cutoff,))
+        conn.execute(f"DELETE FROM repo_states WHERE project_id IN ({stale})", (cutoff,))
+        conn.execute(f"DELETE FROM projects WHERE id IN ({stale})", (cutoff,))
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")
